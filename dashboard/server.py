@@ -37,6 +37,7 @@ def _no_cache(resp):
 
 
 PROC = Path(__file__).parent.parent / "data" / "processed"
+RAW_DIR = Path(__file__).parent.parent / "data" / "raw"
 RAW  = Path(__file__).parent.parent / "data" / "raw"
 
 
@@ -131,10 +132,11 @@ def power_table() -> pd.DataFrame:
             bd["off_rank"] = bd["off"].rank(ascending=False, method="min").astype(int)
             bd["def_rank"] = bd["def"].rank(ascending=False, method="min").astype(int)
             # IN-SEASON: fold this season's results in. rating = (1−w)·roster talent + w·performance,
-            # performance = opponent-adjusted net EPA/play on the same points scale, w = g/(g+6)
-            # per team (ml/current.py). Week 1 moves a team ~14% of the way toward its result;
-            # by midseason the results carry more than the roster projection — the roster is the
-            # prior, the games are the evidence.
+            # performance = opponent-adjusted net EPA/play on the same points scale, w = g/(g+4)
+            # per team (ml/current.weights, K_GAMES = 4 — measured on 2021-25; this comment said
+            # g/(g+6) until 2026-11-04, the value before the measurement). Week 1 moves a team 20%
+            # of the way toward its result, week 4 50%, week 9 69%; by midseason the results carry
+            # more than the roster projection — the roster is the prior, the games are the evidence.
             bd["rating_talent"] = bd["rating"]
             bd["perf_w"] = 0.0
             try:
@@ -261,13 +263,67 @@ def line_table(season: int, blend: bool = True) -> pd.DataFrame:
             for c in TEAM_COLS:
                 out[c] = w * cur[c].fillna(0.0) + (1 - w) * prev[c].reindex(cur.index).fillna(0.0)
     out = out.rename(columns={c: "line_" + c for c in TEAM_COLS})
+    comp = line_composites(season)                     # 0-100 composites (season-to-date either way)
+    if len(comp):
+        out["line_pp_comp"] = comp["pp_score"].reindex(out.index)
+        out["line_pr_comp"] = comp["pr_score"].reindex(out.index)
+    _LINE_CACHE[key] = out
+    return out
+
+
+COMP_W = {"pff": 0.5, "espn": 0.3, "prs": 0.2}
+
+
+def line_composites(season: int) -> pd.DataFrame:
+    """Pass-protection (pp) and pass-rush (pr) composites per team, Ben Baldwin's construction:
+    each source min-max rescaled 0 (worst team) to 100 (best) over the 32 teams, then
+    weighted. His legs are PFF grade 40 / SIS blown-block rate 40 / ESPN win rate 20; SIS is
+    a paid feed we do not have, so ours are PFF team grade 50 / ESPN win rate 30 / our
+    pressure-rate points 20. The pressure leg is an OUTCOME with the quarterback in it (time
+    to throw, scrambling) — measured 2026 wk8 it ranks only +0.35 with his table, while our
+    PFF column matches his exactly — hence the small weight. Season-to-date, unblended: the
+    PFF and ESPN inputs are season tables. Empty when any input is missing for the season."""
+    key = ("comp", season)
+    if key in _LINE_CACHE:
+        return _LINE_CACHE[key]
+    from ml.line import team_table
+    out = pd.DataFrame()
+    try:
+        tt = team_table(season)
+        tg_path = PROC / "pff_team_grades.parquet"
+        tg = pd.read_parquet(tg_path) if tg_path.exists() else pd.DataFrame()
+        if "season" in tg.columns:
+            tg = tg[tg["season"] == season]
+        e = pd.read_parquet(Path(__file__).parent.parent / "data" / "raw" / "espn_winrates.parquet")
+        e = e[e["season"] == season]
+        if len(tt) and len(tg) and len(e):
+            e = e[e["through_week"] == e["through_week"].max()].set_index("team")
+            tg = tg.set_index("team")
+            df = pd.DataFrame(index=tt.index)
+            legs = {"pp": [("pff", tg["grades_pass_block"]), ("espn", e["pbwr"]), ("prs", tt["pass_pro"])],
+                    "pr": [("pff", tg["grades_pass_rush_defense"]), ("espn", e["prwr"]), ("prs", tt["pass_rush"])]}
+            for side, cols in legs.items():
+                score = pd.Series(0.0, index=df.index)
+                for name, s in cols:
+                    s = pd.to_numeric(s.reindex(df.index), errors="coerce")
+                    lo, hi = s.min(), s.max()
+                    sc = (s - lo) / (hi - lo) * 100 if hi > lo else s * 0 + 50
+                    df[f"{side}_{name}"] = sc
+                    score = score + COMP_W[name] * sc
+                df[f"{side}_score"] = score
+                df[f"{side}_rank"] = score.rank(ascending=False, method="min")
+            df["through_week"] = int(e["through_week"].iloc[0])
+            out = df
+    except Exception:
+        out = pd.DataFrame()
     _LINE_CACHE[key] = out
     return out
 
 
 def _line_profile(team: str, season: int) -> dict | None:
-    """One team's trench card: each line metric with its league rank, plus ESPN's tracking
-    win rates for the same season when a capture exists (fetch_espn_winrates.py)."""
+    """One team's trench card: each line metric with its league rank, the pass-protection /
+    pass-rush composites, plus ESPN's tracking win rates for the same season when a capture
+    exists (fetch_espn_winrates.py)."""
     from ml.line import TEAM_COLS
     lt = line_table(season, blend=True)
     if lt.empty or team not in lt.index:
@@ -279,6 +335,16 @@ def _line_profile(team: str, season: int) -> dict | None:
         ok = v is not None and pd.notna(v)
         out[c] = {"v": round(float(v), 2) if ok else None,
                   "rank": int(col.rank(ascending=False, method="min").get(team)) if ok else None}
+    comp = line_composites(season)
+    if len(comp) and team in comp.index:
+        r = comp.loc[team]
+        def leg(side):
+            if pd.isna(r[f"{side}_score"]):
+                return None
+            return {"score": round(float(r[f"{side}_score"])), "rank": int(r[f"{side}_rank"]),
+                    **{k: round(float(r[f"{side}_{k}"])) for k in ("pff", "espn", "prs")}}
+        out["composite"] = {"through_week": int(r["through_week"]), "pp": leg("pp"), "pr": leg("pr"),
+                            "weights": COMP_W}
     try:
         e = pd.read_parquet(Path(__file__).parent.parent / "data" / "raw" / "espn_winrates.parquet")
         e = e[e["season"] == season]
@@ -311,8 +377,10 @@ _OFF_COLS = [
      "tip": "Share of red-zone plays that end in a touchdown — finishing drives with 7 instead of 3."},
     {"key": "sk_all",  "label": "Sack% all'd","src": "sack_rate_allowed","better": "lo", "dec": 1, "pct": True,
      "tip": "Share of dropbacks where the QB is sacked — pass protection (lower is better)."},
-    {"key": "pass_pro", "label": "Pass pro", "src": "line_pass_pro", "better": "hi", "dec": 1, "pct": False,
-     "tip": "Pass protection in points per game vs a league-average line: pressure rate allowed (PFR) × 0.68 EPA per pressure. Positive = the line saves points. A rating only — backtested, the market already prices it, so it does not move the picks."},
+    {"key": "pass_pro", "label": "Prs all'd", "src": "line_pass_pro", "better": "hi", "dec": 1, "pct": False,
+     "tip": "Pressure allowed, in points per game vs league average: pressure rate allowed (PFR) × 0.68 EPA per pressure. Positive = fewer pressures than average. An OUTCOME the quarterback shares (time to throw, scrambling), not a pure line grade — see the Pro comp column for that. Rating only; it does not move the picks."},
+    {"key": "pp_comp", "label": "Pro comp", "src": "line_pp_comp", "better": "hi", "dec": 0, "pct": False,
+     "tip": "Pass-protection composite, 0 (worst team) to 100 (best): PFF team pass-block grade 50%, ESPN pass block win rate 30%, pressure allowed 20%, each rescaled across the 32 teams (Ben Baldwin's construction; his SIS blown-block leg is a paid feed we do not have). Season to date."},
     {"key": "run_block", "label": "Run block", "src": "line_run_block", "better": "hi", "dec": 1, "pct": False,
      "tip": "Run blocking in points per game vs a league-average line: yards before contact per carry (PFR) × 0.15 EPA per yard. Positive = the blockers add yards before the back is touched."},
     {"key": "pen",     "label": "Pen/G",      "src": "off_penalties_pg", "better": "lo", "dec": 1, "pct": False,
@@ -338,8 +406,10 @@ _DEF_COLS = [
      "tip": "Share of opponent dropbacks ending in a sack — pass-rush production."},
     {"key": "stop3",   "label": "3rd stop%",  "src": "third_down_stop_rate", "better": "hi", "dec": 1, "pct": True,
      "tip": "Share of opponent third downs that fail to convert — getting off the field."},
-    {"key": "pass_rush", "label": "Pass rush", "src": "line_pass_rush", "better": "hi", "dec": 1, "pct": False,
-     "tip": "Pass rush in points per game vs a league-average front: pressure rate generated (PFR) × 0.68 EPA per pressure. Positive = the front takes points away."},
+    {"key": "pass_rush", "label": "Prs made", "src": "line_pass_rush", "better": "hi", "dec": 1, "pct": False,
+     "tip": "Pressure made, in points per game vs league average: pressure rate generated (PFR) × 0.68 EPA per pressure. Positive = more pressures than average. An outcome the opposing quarterback shares, not a pure front grade — see Rush comp for that."},
+    {"key": "pr_comp", "label": "Rush comp", "src": "line_pr_comp", "better": "hi", "dec": 0, "pct": False,
+     "tip": "Pass-rush composite, 0 (worst team) to 100 (best): PFF team pass-rush grade 50%, ESPN pass rush win rate 30%, pressure made 20%, each rescaled across the 32 teams. Season to date."},
     {"key": "run_stop", "label": "Run stop", "src": "line_run_stop", "better": "hi", "dec": 1, "pct": False,
      "tip": "Run defense at the line in points per game: yards before contact allowed per carry (PFR) × 0.15 EPA per yard, vs league average. Positive = the front meets the back early."},
     {"key": "pen",     "label": "Pen/G",      "src": "def_penalties_pg", "better": "lo", "dec": 1, "pct": False,
@@ -545,6 +615,28 @@ def api_pff_units():
     # In-season facet files (pff_season_*, built by pff_facets.py from the regular-season
     # weeks) take precedence over the preseason ones; the card says which it is showing.
     units, season_tag, source = [], "2026 preseason", "preseason"
+    # Injury status per player, so the unit tables flag Out / Doubtful / Questionable /
+    # reserve-list players the way the depth chart does. PFF rows carry PFF ids, the report
+    # is keyed by gsis: join id-first through the roster's pff_id, then last-name+initial.
+    by_pff, by_key, inj_map = {}, {}, {}
+    try:
+        from ml.squad import _key
+        ro = pd.read_parquet(RAW_DIR / "rosters_2026.parquet", columns=["team", "player_id", "player_name", "pff_id"])
+        ro = ro[(ro["team"] == team) & ro["player_id"].notna()]
+        for r in ro.itertuples():
+            if pd.notna(r.pff_id):
+                by_pff[str(int(float(r.pff_id)))] = r.player_id
+            by_key.setdefault(_key(r.player_name), r.player_id)
+        inj_map = team_injury_map(team).get("by_id", {})
+    except Exception:
+        pass
+
+    def injury_for(pff_id, name):
+        gsis = by_pff.get(str(int(float(pff_id)))) if pff_id is not None and pd.notna(pff_id) else None
+        if gsis is None:
+            gsis = by_key.get(_key(name)) if by_key else None
+        return inj_map.get(gsis) if gsis else None
+
     for key, fname, label, grade_col, vol_col, cols in _PFF_UNIT_SPEC:
         p_season = PROC / f"{fname.replace('pff_preseason_', 'pff_season_')}.parquet"
         p = p_season if p_season.exists() else PROC / f"{fname}.parquet"
@@ -567,7 +659,8 @@ def api_pff_units():
         rows = []
         for r in d.itertuples():
             row = {"player": r.player, "position": getattr(r, "position", ""),
-                   "games": safe_json(getattr(r, "player_game_count", None))}
+                   "games": safe_json(getattr(r, "player_game_count", None)),
+                   "inj": injury_for(getattr(r, "player_id", None), r.player)}
             for c, _, dec in cols_avail:
                 v = getattr(r, c, None)
                 row[c] = round(float(v), dec) if v is not None and pd.notna(v) else None
