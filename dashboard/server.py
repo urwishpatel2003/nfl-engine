@@ -234,6 +234,62 @@ def api_unit_epa():
 
 
 _LEAGUE_STATS_CACHE = {}
+_LINE_CACHE = {}
+
+
+def line_table(season: int, blend: bool = True) -> pd.DataFrame:
+    """Per-team OL / DL play in points per game (ml/line.team_table, from PFR pressures and
+    yards before contact), indexed by team with columns line_pass_pro … line_dl. blend=True
+    shrinks an in-progress season toward last season's full table by games played,
+    w = g/(g+4) — the same rule every other League Stats column uses (ml/current). A rating
+    layer only: ml/line's backtest found it priced by the closing line, so nothing in the
+    prediction reads it."""
+    key = (season, blend)
+    if key in _LINE_CACHE:
+        return _LINE_CACHE[key]
+    from ml.line import team_table, TEAM_COLS
+    cur = team_table(season)
+    if cur.empty:
+        _LINE_CACHE[key] = cur
+        return cur
+    out = cur.copy()
+    if blend:
+        prev = team_table(season - 1)
+        if len(prev):
+            w = cur["games"] / (cur["games"] + 4.0)
+            for c in TEAM_COLS:
+                out[c] = w * cur[c].fillna(0.0) + (1 - w) * prev[c].reindex(cur.index).fillna(0.0)
+    out = out.rename(columns={c: "line_" + c for c in TEAM_COLS})
+    _LINE_CACHE[key] = out
+    return out
+
+
+def _line_profile(team: str, season: int) -> dict | None:
+    """One team's trench card: each line metric with its league rank, plus ESPN's tracking
+    win rates for the same season when a capture exists (fetch_espn_winrates.py)."""
+    from ml.line import TEAM_COLS
+    lt = line_table(season, blend=True)
+    if lt.empty or team not in lt.index:
+        return None
+    out = {"season": season, "games": int(lt.loc[team, "games"])}
+    for c in TEAM_COLS:
+        col = lt["line_" + c]
+        v = col.get(team)
+        ok = v is not None and pd.notna(v)
+        out[c] = {"v": round(float(v), 2) if ok else None,
+                  "rank": int(col.rank(ascending=False, method="min").get(team)) if ok else None}
+    try:
+        e = pd.read_parquet(Path(__file__).parent.parent / "data" / "raw" / "espn_winrates.parquet")
+        e = e[e["season"] == season]
+        if len(e):
+            e = e[e["through_week"] == e["through_week"].max()].set_index("team")
+            if team in e.index:
+                r = e.loc[team]
+                out["espn"] = {"through_week": int(r["through_week"]),
+                               **{k: {"v": float(r[k]), "rank": int(r[k + "_rank"])} for k in ("pbwr", "rbwr", "prwr", "rswr")}}
+    except Exception:
+        pass
+    return out
 
 # Per-side stat leaderboards for the Rankings page. Each column pulls a raw team_styles
 # metric (or a schedule-derived scoring average) and declares its direction so the frontend
@@ -254,6 +310,10 @@ _OFF_COLS = [
      "tip": "Share of red-zone plays that end in a touchdown — finishing drives with 7 instead of 3."},
     {"key": "sk_all",  "label": "Sack% all'd","src": "sack_rate_allowed","better": "lo", "dec": 1, "pct": True,
      "tip": "Share of dropbacks where the QB is sacked — pass protection (lower is better)."},
+    {"key": "pass_pro", "label": "Pass pro", "src": "line_pass_pro", "better": "hi", "dec": 1, "pct": False,
+     "tip": "Pass protection in points per game vs a league-average line: pressure rate allowed (PFR) × 0.68 EPA per pressure. Positive = the line saves points. A rating only — backtested, the market already prices it, so it does not move the picks."},
+    {"key": "run_block", "label": "Run block", "src": "line_run_block", "better": "hi", "dec": 1, "pct": False,
+     "tip": "Run blocking in points per game vs a league-average line: yards before contact per carry (PFR) × 0.15 EPA per yard. Positive = the blockers add yards before the back is touched."},
     {"key": "pen",     "label": "Pen/G",      "src": "off_penalties_pg", "better": "lo", "dec": 1, "pct": False,
      "tip": "Offensive penalties per game (false starts, holding — negated plays included). Lower = more disciplined."},
 ]
@@ -277,6 +337,10 @@ _DEF_COLS = [
      "tip": "Share of opponent dropbacks ending in a sack — pass-rush production."},
     {"key": "stop3",   "label": "3rd stop%",  "src": "third_down_stop_rate", "better": "hi", "dec": 1, "pct": True,
      "tip": "Share of opponent third downs that fail to convert — getting off the field."},
+    {"key": "pass_rush", "label": "Pass rush", "src": "line_pass_rush", "better": "hi", "dec": 1, "pct": False,
+     "tip": "Pass rush in points per game vs a league-average front: pressure rate generated (PFR) × 0.68 EPA per pressure. Positive = the front takes points away."},
+    {"key": "run_stop", "label": "Run stop", "src": "line_run_stop", "better": "hi", "dec": 1, "pct": False,
+     "tip": "Run defense at the line in points per game: yards before contact allowed per carry (PFR) × 0.15 EPA per yard, vs league average. Positive = the front meets the back early."},
     {"key": "pen",     "label": "Pen/G",      "src": "def_penalties_pg", "better": "lo", "dec": 1, "pct": False,
      "tip": "Defensive penalties per game (offsides, DPI, holding — negated plays included). Lower = more disciplined."},
 ]
@@ -378,6 +442,9 @@ def api_league_stats():
     sub = s[s["season"] == season]
     if sub.empty:
         return jsonify({"error": f"no stats for {season}"}), 404
+    lt = line_table(season, blend=not raw)              # OL / DL points per game (ml/line)
+    if len(lt):
+        sub = sub.merge(lt[[c for c in lt.columns if c.startswith("line_")]], left_on="team", right_index=True, how="left")
     meta = team_meta()
     scoring = _scoring_avgs(season, blend=not raw)
     st = season_state()
@@ -1103,6 +1170,7 @@ def api_team_profile():
         "coaching": team_coaching(team),
         "groups": _DEPTH_CACHE[team],
         "injuries": team_injury_map(team),
+        "line": _line_profile(team, season),       # trench card (ml/line): rating only
     }))
 
 
@@ -1650,6 +1718,7 @@ def api_matchup_full():
     from ml.spreads import simulate
     res["simulation"] = simulate(res["pred_margin"], res["pred_total"])
     res["situational"] = _matchup_situational(home, away, season)
+    res["line"] = {home: _line_profile(home, season), away: _line_profile(away, season)}   # trenches card (rating only)
     res["h2h"] = _head_to_head(home, away)
     res["betting"] = _matchup_betting(res, sched, board)
     res["conditions"] = sched
@@ -3236,6 +3305,7 @@ def clear_caches(scope: str = "full"):
     _PROPS_SLATE.clear()
     _PROPS_BUILD["error"] = None                         # a failed build gets retried after a refresh
     _SCHED_PRED.clear()
+    _LINE_CACHE.clear()                                  # line_metrics is rebuilt by the refresh
     for mod, attr in [("ml.matchup_engine", "_UNITS"), ("ml.matchup_engine", "_CAL"), ("ml.matchup_engine", "_MT_CACHE"),
                       ("ml.squad", "_PCT_CACHE"),
                       ("ml.squad", "_META_CACHE"), ("ml.squad", "_PBP_AGG"), ("ml.squad", "_SKILL_CACHE"),

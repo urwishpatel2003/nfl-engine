@@ -295,7 +295,7 @@ def build(seasons: list | None = None, rapm: bool = True, log=print) -> pd.DataF
     seasons = seasons or seasons_on_disk()
     frames = [team_games(s) for s in seasons]
     tg = add_metrics(pd.concat(frames, ignore_index=True))
-    if rapm:
+    if rapm and (RAW / "participation.parquet").exists():      # not on the server (offline fitting only)
         pa_seasons = sorted(set(pd.read_parquet(RAW / "participation.parquet", columns=["season"])["season"].unique()))
         parts = []
         for s in seasons:
@@ -313,6 +313,53 @@ def build(seasons: list | None = None, rapm: bool = True, log=print) -> pd.DataF
     tg.to_parquet(OUT, index=False)
     log(f"saved {len(tg)} team-games, seasons {seasons} -> {OUT}")
     return tg
+
+
+def update_season(season: int, log=print) -> int:
+    """Weekly server refresh: rebuild ONE season's rows from the refreshed PFR / PBP files and
+    splice them into line_metrics.parquet, keeping every other season and that season's stored
+    plus-minus columns (participation is not live, so rapm cannot be recomputed here)."""
+    new = add_metrics(team_games(season))
+    old = pd.read_parquet(OUT) if OUT.exists() else pd.DataFrame()
+    if len(old):
+        prev = old[old["season"] == season][["game_id", "team", "rapm_ol", "rapm_dl"]]
+        new = new.merge(prev, on=["game_id", "team"], how="left")
+        keep = old[old["season"] != season]
+        keep = keep[[c for c in keep.columns if not c.endswith("_td") and c != "g_prior"]]
+        tg = pd.concat([keep, new], ignore_index=True)
+    else:
+        new["rapm_ol"] = np.nan
+        new["rapm_dl"] = np.nan
+        tg = new
+    tg = add_to_date(tg)
+    tg.to_parquet(OUT, index=False)
+    n = int((tg["season"] == season).sum())
+    log(f"  line_metrics: {season} rebuilt ({n} team-games), {sorted(set(tg['season']) - {season})} kept")
+    return n
+
+
+TEAM_COLS = ["pass_pro", "run_block", "ol", "pass_rush", "run_stop", "dl"]
+
+
+def team_table(season: int, through_week: int | None = None) -> pd.DataFrame:
+    """Per-team season means (points per game) of the line metrics + games played, through
+    `through_week`. OL / DL totals are the sums of the component means, so the table is
+    internally consistent whatever rows a component was missing on."""
+    if not OUT.exists():
+        return pd.DataFrame()
+    t = pd.read_parquet(OUT)
+    t = t[t["season"] == season]
+    if through_week is not None:
+        t = t[t["week"] <= through_week]
+    if t.empty:
+        return pd.DataFrame()
+    g = t.groupby("team").agg(games=("game_id", "count"), pass_pro=("pass_pro", "mean"), run_block=("run_block", "mean"),
+                              pass_rush=("pass_rush", "mean"), run_stop=("run_stop", "mean"),
+                              prs_rate=("prs_rate", "mean"), ybc_pc=("ybc_pc", "mean"),
+                              rapm_ol=("rapm_ol", "mean"), rapm_dl=("rapm_dl", "mean"))
+    g["ol"] = g["pass_pro"] + g["run_block"]
+    g["dl"] = g["pass_rush"] + g["run_stop"]
+    return g
 
 
 def _game_table(tg: pd.DataFrame, seasons=(2021, 2025)) -> pd.DataFrame:

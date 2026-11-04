@@ -1230,6 +1230,16 @@ async function viewTeam(team){
       <div class="card"><h2>Weaknesses <span>bottom five vs the league</span></h2>${(d.weaknesses||[]).map(x=>swBar(x)).join('')}</div>
     </div>
 
+    ${(()=>{ const L=d.line; if(!L) return '';
+      const cell=(x,lbl)=>`<div><div class="k">${lbl}</div><div class="v">${x&&x.v!=null?(x.v>=0?'+':'')+x.v.toFixed(1):'—'}<small> pts/g</small></div><div class="k">${x&&x.rank?'#'+x.rank+' of 32':''}</div></div>`;
+      const E=L.espn, pcf=x=>`${Math.round(x.v*100)}% <small>#${x.rank}</small>`;
+      const ech=E?`<div class="chips" style="margin-top:10px"><span class="chip lbl">ESPN win rates · through week ${E.through_week}</span><span class="chip" title="pass block win rate: blocks held 2.5 s (ESPN Analytics, tracking data)">Pass block ${pcf(E.pbwr)}</span><span class="chip" title="run block win rate">Run block ${pcf(E.rbwr)}</span><span class="chip" title="pass rush win rate: blocks beaten within 2.5 s">Pass rush ${pcf(E.prwr)}</span><span class="chip" title="run stop win rate">Run stop ${pcf(E.rswr)}</span></div>`:'';
+      return `<div class="card"><h2>Trenches <span>line play in points per game vs a league-average unit · ${L.season}${L.games?' · '+L.games+' games':''}</span></h2>
+        <div class="bxs">Offensive line</div><div class="mnum">${cell(L.pass_pro,'Pass protection')}${cell(L.run_block,'Run blocking')}${cell(L.ol,'OL total')}</div>
+        <div class="bxs" style="margin-top:10px">Defensive front</div><div class="mnum">${cell(L.pass_rush,'Pass rush')}${cell(L.run_stop,'Run stop')}${cell(L.dl,'DL total')}</div>
+        ${ech}
+        <div class="mnote">Pass protection / pass rush: pressure rate (PFR) × 0.68 EPA per pressure. Run blocking / run stop: yards before contact per carry (PFR) × 0.15 EPA per yard. This season shrunk toward last by games played, like every League Stats column. A rating, not a score term: backtested 2021–25 the trench edge predicts margins but is fully priced by the closing line and adds nothing to the model's own prediction, so it does not move the picks.</div></div>`; })()}
+
     <div class="card"><h2>Depth chart <span>2026 roster · 0–100 player ratings</span></h2>
       <div class="depth">${d.groups.map(g=>`
         <div class="grp"><div class="gh">${g.label}</div>
@@ -1768,6 +1778,26 @@ function mRate(r){
     </div>
     <div class="mnote">Defense percentiles are "how good the defense is" (higher = better), already flipped from EPA allowed. The z-scores are the raw unit ratings the matchup nudges are built from.</div></div>`;
 }
+// trenches: each offense's line against the other front, in points per game vs the league
+// (ml/line). Shown as a rating — the backtest found the market prices it, so the score
+// above does not include it.
+function mTrench(r){
+  const L=r.line; if(!L||!L[r.home]||!L[r.away]) return '';
+  const H=L[r.home], A=L[r.away];
+  const f=x=>x&&x.v!=null?(x.v>=0?'+':'')+x.v.toFixed(1):'—', rk=x=>x&&x.rank?`<small style="color:var(--muted)"> #${x.rank}</small>`:'';
+  const row=(lbl,ot,o,dt,d)=>{ const net=(o&&o.v!=null&&d&&d.v!=null)?o.v-d.v:null;
+    return `<tr><td>${lbl}</td><td>${ot} ${f(o)}${rk(o)}</td><td>${dt} ${f(d)}${rk(d)}</td><td style="font-weight:600">${net==null?'—':(net>=0?ot:dt)+' +'+Math.abs(net).toFixed(1)}</td></tr>`; };
+  const edge=[H.ol,A.dl,A.ol,H.dl].every(x=>x&&x.v!=null)?(H.ol.v+H.dl.v)-(A.ol.v+A.dl.v):null;
+  return `<div class="card"><h2>Trenches <span>line play in points per game vs the league · ${H.season} · rating only</span></h2>
+    <table class="pctl" style="margin-top:0"><thead><tr><th>Matchup</th><th>Offensive line</th><th>Defensive front</th><th>Edge</th></tr></thead><tbody>
+      ${row(`${r.home} passing · ${r.home} protection vs ${r.away} rush`,r.home,H.pass_pro,r.away,A.pass_rush)}
+      ${row(`${r.home} running · ${r.home} blocking vs ${r.away} run stop`,r.home,H.run_block,r.away,A.run_stop)}
+      ${row(`${r.away} passing · ${r.away} protection vs ${r.home} rush`,r.away,A.pass_pro,r.home,H.pass_rush)}
+      ${row(`${r.away} running · ${r.away} blocking vs ${r.home} run stop`,r.away,A.run_block,r.home,H.run_stop)}
+    </tbody></table>
+    ${edge!=null?`<div class="mnum" style="margin-top:8px"><div><div class="k">Trench edge, all four</div><div class="v">${edge>=0?r.home:r.away} +${Math.abs(edge).toFixed(1)}<small> pts/g</small></div></div></div>`:''}
+    <div class="mnote">Each unit is points per game vs a league-average unit (pressure rate × 0.68 EPA per pressure; yards before contact × 0.15 EPA per yard; PFR, this season shrunk toward last). Edge = the line's rating minus the front's. Backtested 2021–25: the trench edge predicts margins (t≈+7) but is priced by the closing line (t≈+1.4) and adds nothing to this model's own prediction — so it is NOT in the score above.</div></div>`;
+}
 // 07 margin distribution: the model's margin as a bell curve with the Vegas line on it, so the
 // cover zone and the key numbers are visible instead of listed
 function mDist(r){
@@ -1921,6 +1951,7 @@ async function viewMatchup(home, away, neutral){
   ${mMargin(r)}
   <div class="grid2">${mQBs(r)}${mDist(r)}</div>
   ${mRate(r)}
+  ${mTrench(r)}
   ${situationalPanel(r)}
   ${mSchemes(r)}
   ${mForm(r)}

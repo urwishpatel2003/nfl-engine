@@ -294,6 +294,18 @@ def rebuild_light(log=_default_log) -> dict:
         out["team_styles"] = f"error: {str(e)[:200]}"
         log(f"  team_styles FAILED — {e}", "WARN")
 
+    # Line play in points (ml/line): the current season's rows from the refreshed PFR
+    # pressures / yards-before-contact + PBP. Rating layer only (team profile, matchup,
+    # League Stats); nothing in the prediction reads it.
+    try:
+        from ml.line import update_season
+        cur = max(int(p.stem.split("_")[1]) for p in RAW.glob("pbp_*.parquet"))
+        n = update_season(cur, log)
+        out["line_metrics"] = f"ok ({cur}: {n} team-games)"
+    except Exception as e:
+        out["line_metrics"] = f"error: {str(e)[:200]}"
+        log(f"  line_metrics FAILED — {e}", "WARN")
+
     out.update(rebuild_roster(log))
 
     # Season projections: precomputed + stored (win totals fold in completed games from the
