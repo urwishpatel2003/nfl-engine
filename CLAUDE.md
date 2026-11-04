@@ -32,6 +32,13 @@ fetch_data.py ──▶ data/raw/*.parquet ──▶ engine/ build steps ──�
    (`fetch_espn_winrates.py`: the season article is read in the Browser pane like the PFF
    pulls, team PRWR/RSWR/PBWR/RBWR + player tables into `data/raw/espn_winrates*.parquet`;
    ESPN changed the pass formulas for 2026, so only compare within a season).
+   `python -m ml.line --build` turns them into `data/processed/line_metrics.parquet`: OL pass
+   protection / run blocking and DL pass rush / run stop in POINTS per game (pressure rate ×
+   0.68 EPA per pressure; yards before contact × 0.15 EPA per yard) plus a 22-man lineup
+   plus-minus from participation. Backtested 2021-25 (`--backtest`): predicts margins
+   (t≈+8), fully priced by the closing line (t≈+1.4), adds nothing to our own prediction
+   (2026 replay MAE unchanged) — a rating/display layer, NOT a score term. Re-run the
+   backtest before wiring any of it into predict.
 2. **Build engine** (in order; orchestrated by `run_engine.py`):
    - `engine/composite.py` → `composite_scores.parquet` — 0-100 player scores per (season, week)
    - `engine/styles.py` → `team_styles.parquet` — team offensive/defensive style profiles from PBP
