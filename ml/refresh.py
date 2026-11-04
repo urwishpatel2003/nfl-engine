@@ -76,6 +76,7 @@ def _candidate_urls(season: int) -> dict:
         "pfr_defense":   [f"{NFLVERSE}/pfr_advstats/advstats_week_def_{s}.parquet"],
         "pfr_passing":   [f"{NFLVERSE}/pfr_advstats/advstats_week_pass_{s}.parquet"],
         "pfr_receiving": [f"{NFLVERSE}/pfr_advstats/advstats_week_rec_{s}.parquet"],
+        "pfr_rushing":   [f"{NFLVERSE}/pfr_advstats/advstats_week_rush_{s}.parquet"],   # yards before contact → ml/line
     }
 
 

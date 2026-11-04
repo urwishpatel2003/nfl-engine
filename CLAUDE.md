@@ -24,6 +24,14 @@ fetch_data.py ──▶ data/raw/*.parquet ──▶ engine/ build steps ──�
    Needs the fetch-only deps: `pip install -r requirements-fetch.txt` (kept separate
    from `requirements.txt` because `nfl_data_py` pins `pandas<2`, which conflicts with
    the engine's `pandas>=2`; the runtime never imports it).
+   `--only pfr_rushing participation` runs single sources for their own season range.
+   Line-play sources (for the OL/DL EPA work, `ml/line.py`): `pfr_rushing` (yards before /
+   after contact per back-game, 2019+), `participation` (on-field player ids, pass-rusher
+   count, pressure flag per play, nflverse release 2016-2025 — the NFL stopped publishing
+   it, so a 404 for 2026 is expected), and ESPN's tracking-data win rates
+   (`fetch_espn_winrates.py`: the season article is read in the Browser pane like the PFF
+   pulls, team PRWR/RSWR/PBWR/RBWR + player tables into `data/raw/espn_winrates*.parquet`;
+   ESPN changed the pass formulas for 2026, so only compare within a season).
 2. **Build engine** (in order; orchestrated by `run_engine.py`):
    - `engine/composite.py` → `composite_scores.parquet` — 0-100 player scores per (season, week)
    - `engine/styles.py` → `team_styles.parquet` — team offensive/defensive style profiles from PBP

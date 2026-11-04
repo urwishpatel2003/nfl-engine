@@ -642,6 +642,80 @@ def fetch_pfr_receiving(seasons, force):
 
 
 # -----------------------------------------------------------------
+# NEW SOURCE 4b: PFR WEEKLY RUSHING STATS
+# yards BEFORE contact / after contact per back per game, broken tackles.
+# Yards before contact is the cleanest public run-BLOCKING number (the line's
+# share of a carry, before the back does anything) -> line EPA work (ml/line.py).
+# -----------------------------------------------------------------
+def fetch_pfr_rushing(seasons, force):
+    name = "pfr_rushing"
+    if already_have(name, force): return
+    log("Fetching PFR weekly rushing stats ...")
+    import nfl_data_py as nfl
+    import pandas as pd
+    try:
+        df = nfl.import_weekly_pfr("rush", seasons)
+        save(df, name)
+    except Exception:
+        frames = []
+        for s in seasons:
+            try:
+                frames.append(nfl.import_weekly_pfr("rush", [s]))
+            except Exception:
+                log(f"  PFR rushing {s} not available, skipping", "WARN")
+        if frames:
+            save(pd.concat(frames, ignore_index=True), name)
+
+
+# -----------------------------------------------------------------
+# NEW SOURCE 4c: NFLVERSE PARTICIPATION (who was on the field, per play)
+# offense_players / defense_players (gsis ids), number_of_pass_rushers,
+# defenders_in_box, was_pressure, time_to_throw, coverage type. Published
+# 2016-2025 (the NFL stopped releasing it after 2025; a 404 for the current
+# season is expected, not a network problem). Downloaded straight from the
+# nflverse release (nfl_data_py has no importer for it). This is what lets a
+# play's EPA be regressed on the five linemen / the rushers actually on the
+# field -> lineup plus-minus for OL and DL (ml/line.py). Kept narrow: the
+# name/number/position text columns of 2025 are dropped (ids are enough).
+# -----------------------------------------------------------------
+PARTICIPATION_FROM = 2016
+PARTICIPATION_COLS = [
+    "nflverse_game_id", "play_id", "possession_team", "offense_formation", "offense_personnel",
+    "defenders_in_box", "defense_personnel", "number_of_pass_rushers", "offense_players",
+    "defense_players", "n_offense", "n_defense", "ngs_air_yards", "time_to_throw", "was_pressure",
+    "route", "defense_man_zone_type", "defense_coverage_type",
+]
+
+def fetch_participation(seasons, force):
+    name = "participation"
+    if already_have(name, force): return
+    log("Fetching nflverse participation (on-field players per play) ...")
+    import io
+    import pandas as pd
+    frames = []
+    for s in sorted(seasons):
+        if s < PARTICIPATION_FROM:
+            continue
+        url = f"https://github.com/nflverse/nflverse-data/releases/download/pbp_participation/pbp_participation_{s}.parquet"
+        try:
+            r = requests.get(url, timeout=180)
+            if r.status_code == 404:
+                log(f"  participation {s}: not published (404) -- skipping", "WARN")
+                continue
+            r.raise_for_status()
+            df = pd.read_parquet(io.BytesIO(r.content))
+            df = df[[c for c in PARTICIPATION_COLS if c in df.columns]].copy()
+            df["season"] = s
+            df["week"] = df["nflverse_game_id"].str.split("_").str[1].astype(int)
+            frames.append(df)
+            log(f"  participation {s}: {len(df):,} plays")
+        except Exception as e:
+            log(f"  participation {s} failed: {e}", "WARN")
+    if frames:
+        save(pd.concat(frames, ignore_index=True), name)
+
+
+# -----------------------------------------------------------------
 # NEW SOURCE 5: ESPN QBR (weekly)
 # qbr_total, pts_added -- composite QB quality from ESPN
 # 3rd QB quality signal alongside dakota and CPOE
@@ -925,6 +999,16 @@ def print_schema():
 # -----------------------------------------------------------------
 # MAIN
 # -----------------------------------------------------------------
+# Fetchers runnable on their own with --only (all take (seasons, force)).
+ONLY_FETCHERS = {
+    "schedules": fetch_schedules, "injuries": fetch_injuries, "snap_counts": fetch_snap_counts,
+    "ngs_passing": fetch_ngs_passing, "ngs_rushing": fetch_ngs_rushing, "ngs_receiving": fetch_ngs_receiving,
+    "ftn_data": fetch_ftn, "pfr_passing": fetch_pfr_passing, "pfr_defense": fetch_pfr_defense,
+    "pfr_receiving": fetch_pfr_receiving, "pfr_rushing": fetch_pfr_rushing,
+    "participation": fetch_participation, "qbr": fetch_qbr, "officials": fetch_officials,
+}
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Fetch NFL source data from nflverse + Open-Meteo"
@@ -946,10 +1030,24 @@ def main():
         "--schema-only", action="store_true",
         help="Just print schema of existing files, don't fetch"
     )
+    parser.add_argument(
+        "--only", nargs="+", metavar="SOURCE",
+        help="Run only these fetchers (raw file names, e.g. pfr_rushing participation); "
+             "lets one source be pulled for a different season range than the rest"
+    )
     args = parser.parse_args()
 
     if args.schema_only:
         print_schema()
+        return
+
+    if args.only:
+        for src in args.only:
+            fn = ONLY_FETCHERS.get(src)
+            if fn is None:
+                log(f"unknown source {src!r}; choices: {', '.join(sorted(ONLY_FETCHERS))}", "ERROR")
+                sys.exit(1)
+            fn(args.seasons, args.force)
         return
 
     print("="*70)
@@ -990,6 +1088,8 @@ def main():
     fetch_pfr_passing(args.seasons, args.force)
     fetch_pfr_defense(args.seasons, args.force)
     fetch_pfr_receiving(args.seasons, args.force)
+    fetch_pfr_rushing(args.seasons, args.force)
+    fetch_participation(args.seasons, args.force)
     fetch_qbr(args.seasons, args.force)
     fetch_kicking(args.seasons, args.force)
 

@@ -24,6 +24,10 @@ Thumbs.db
 # raw PFF inputs stay local (cookies/CSV exports) — only the processed tables ship
 data/raw/pff/
 
+# per-play participation (16 MB, 2016-2025, offline line-EPA fitting only; the server
+# reads the processed line tables, never this)
+data/raw/participation.parquet
+
 # explicit un-ignore (covers CLI versions that also apply .gitignore)
 !data/processed/pff_*.parquet
 
