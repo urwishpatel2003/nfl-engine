@@ -306,6 +306,17 @@ def rebuild_light(log=_default_log) -> dict:
         out["line_metrics"] = f"error: {str(e)[:200]}"
         log(f"  line_metrics FAILED — {e}", "WARN")
 
+    # Weekly self-measurement of the blend dials (ml/calibrate): walk-forward 2021 → now,
+    # verdicts REPORTED on the Model record page, never applied.
+    try:
+        from ml.calibrate import run as _calibrate
+        _calibrate(log=lambda m, *a: None)
+        out["calibration"] = "ok"
+        log("  calibration measured (ml/calibrate)")
+    except Exception as e:
+        out["calibration"] = f"error: {str(e)[:200]}"
+        log(f"  calibration FAILED — {e}", "WARN")
+
     out.update(rebuild_roster(log))
 
     # Season projections: precomputed + stored (win totals fold in completed games from the

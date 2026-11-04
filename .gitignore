@@ -17,6 +17,7 @@ data/processed/props_ledger.parquet   # the deployed site's player-prop record (
 data/processed/props_calib.parquet    # every lined prop + box score, measures the anchor weight (ml/props_ledger.py)
 data/processed/kalshi_exposure.jsonl  # confirmed Kalshi orders (ml/risk.py) — server state, never committed
 data/processed/slate_cache/           # on-disk slate predictions (dashboard/server._slate_save) — rebuilt when data/code move
+data/processed/calibration.parquet    # weekly blend-dial measurement log (ml/calibrate) — each machine keeps its own
 data_seed/
 
 # PFF subscriber data — LICENSED, personal use only. Never commit or redistribute

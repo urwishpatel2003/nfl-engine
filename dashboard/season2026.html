@@ -2702,6 +2702,24 @@ function recTile(title, sub, t, be){
 }
 function resBadge(r){ return r==null?'<span class="rb pend">—</span>':`<span class="rb ${r==='W'?'w':r==='L'?'l':'p'}">${r}</span>`; }
 function fWL(t){ return !t||!t.n ? '—' : `${t.w}-${t.l}${t.p?'-'+t.p:''}`; }
+// Calibration card: the weekly self-measurement of the blend dials (ml/calibrate). Every
+// candidate vs the setting in use on two blocks (2021-25, this season to date); the adoption
+// rule's verdict is REPORTED here and never applied — the owner moves a dial, not the job.
+function calibrationCard(c){
+  const ttl=`<h2>Calibration <span>blend dials re-measured every week · walk-forward 2021 → now · report only, nothing is changed automatically</span></h2>`;
+  if(!c||!c.available) return `<div class="card">${ttl}<div class="note">No measurement run yet${c&&c.error?` (${esc(c.error)})`:' — the weekly refresh writes the first one'}.</div></div>`;
+  const f3=v=>v==null?'—':Number(v).toFixed(2), fd=(d,se)=>d==null||se==null?'—':`${d>=0?'+':''}${Number(d).toFixed(2)} <small style="color:var(--muted)">± ${Number(se).toFixed(2)}</small>`;
+  const names={K_GAMES:'K — games last season is worth (w = g/(g+K))',HFA:'Home field, flat points (blend harness)'};
+  const dialTable=(dial,rows)=>`<div class="bxs" style="margin-top:10px">${esc(names[dial]||dial)}</div>
+    <table class="pctl" style="margin-top:4px"><thead><tr><th>candidate</th><th>MAE 2021–${c.season-1}</th><th>MAE ${c.season}</th><th>Δ vs current · 2021–${c.season-1}</th><th>Δ vs current · ${c.season}</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr style="${r.is_current?'font-weight:700;':''}${r.clears?'color:var(--good);':''}"><td>${r.candidate}${r.is_current?' <small style="color:var(--muted);font-weight:400">current</small>':''}${r.clears?' <small>clears both blocks</small>':''}</td><td>${f3(r.mae_hist)}</td><td>${f3(r.mae_cur)}</td><td>${fd(r.diff_hist,r.se_hist)}</td><td>${fd(r.diff_cur,r.se_cur)}</td></tr>`).join('')}</tbody></table>`;
+  const verd=(c.verdicts||[]).map(v=>`<div class="note" style="margin:6px 0${v.would_adopt?';border-color:var(--warn)':''}"><b>${esc(v.dial)}</b> — ${esc(v.text)}</div>`).join('');
+  return `<div class="card">${ttl}
+    <div class="msub" style="margin:0 0 6px">Run ${esc(String(c.run_at).slice(0,16).replace('T',' '))} UTC · ${c.season} through week ${c.through_week} · ${c.n_hist} games 2021–${c.season-1}, ${c.n_cur} this season · Vegas closing-line MAE ${f3(c.vegas_hist)} / ${f3(c.vegas_cur)} for scale</div>
+    ${verd}
+    ${(()=>{ const D=c.dials||{}; const order=['K_GAMES','HFA',...Object.keys(D).filter(k=>k!=='K_GAMES'&&k!=='HFA')]; return order.filter(k=>D[k]).map(k=>dialTable(k,D[k])).join(''); })()}
+    <div class="mnote">Harness: the one that set K (ml/current) — blend each team's season-to-date point differential with last season's by w = g/(g+K), predict the next game's margin, walk-forward, prior weeks only. Δ is the paired per-game change in absolute error vs the current setting (negative = better) with its standard error. <b>Adoption rule:</b> a candidate would be adopted only if it beats the current setting by more than one standard error on <i>both</i> blocks in ${c.streak_to_adopt} consecutive weekly runs — one season is ~135 games (±0.3 pts of MAE noise), and K = 4–6 differ by 0.01 over five seasons. The job reports; it never moves a dial. Engine-level dials (QB-out penalty, PFF dial, roster prior) cannot be replayed over past seasons and stay on the manual 2026 replay.</div></div>`;
+}
 async function viewRecord(params){
   const season = params.get('season') || '';
   app().innerHTML = `<div class="pad"><div class="viewhead"><div class="ttl">Model Record <span>picks frozen before kickoff · graded on final scores</span></div></div>
@@ -2759,7 +2777,8 @@ async function viewRecord(params){
   };
   const weeks = weekNums.length ? `<div class="ppgames">${weekNums.map(weekCard).join('')}</div>`
     : `<div class="note">No picks locked yet for ${d.season}. Open <a href="#/schedule">Schedule &amp; Picks</a> before kickoff (or wait for the daily refresh) and the week's picks are written here automatically.</div>`;
-  body.innerHTML = intro + tiles + acc + weeks;
+  body.innerHTML = intro + tiles + acc + '<div id="calHost"></div>' + weeks;
+  try{ const c=await j('/api/calibration'); const h=document.getElementById('calHost'); if(h) h.innerHTML=calibrationCard(c); }catch(e){}
 }
 
 // ── VIEW: props record (every book-lined market frozen before kickoff, graded on the box score) ──

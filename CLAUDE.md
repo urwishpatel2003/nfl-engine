@@ -154,6 +154,20 @@ McKee). Measured on the 2026 wk1-8 frozen ledger (scratchpad `wf_qb.py`): QB-cha
 MAE 12.7 → 11.3, 14-13 → 17-10 ATS; swapping the QB inside the unit instead of the penalty
 under-charges (the unit is mostly season-to-date performance).
 
+## Calibration (report only)
+
+`ml/calibrate.py` re-measures the blend dials every week inside the refresh (`rebuild_light`)
+and on first open of `/api/calibration`: the results-blend K (`ml/current.K_GAMES`, w = g/(g+K))
+and the flat home-field constant, walk-forward 2021 → the current season to date on the same
+point-differential harness that set K, every candidate vs the setting in use on two blocks
+(2021-25, this season). Log: `data/processed/calibration.parquet` (refresh-managed, git-ignored,
+each machine keeps its own). The Model record page draws the table and the adoption-rule
+verdict: a candidate "would be adopted" only if it beats the current setting by more than one
+standard error on BOTH blocks in two consecutive weekly runs. The job NEVER moves a dial (owner,
+2026-11-04: "build it with the adoption rule reporting only"); the owner changes `K_GAMES` by
+hand when the card says so. Engine-level dials (QB-out penalty, PFF dial, roster prior) cannot
+be replayed over past seasons and stay on the manual 2026 replay harness.
+
 ## One game, one number
 
 Every page that predicts a SCHEDULED game (Schedule & Picks slate, Matchup page, the props

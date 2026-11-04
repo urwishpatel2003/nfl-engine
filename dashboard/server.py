@@ -533,6 +533,30 @@ _DEPTH_CACHE = {}
 _PFF_COMPARE = None
 
 
+@app.route('/api/calibration')
+def api_calibration():
+    """The weekly self-measurement of the blend dials (ml/calibrate): latest run's table per
+    dial + the adoption-rule verdicts (reported, never applied). Empty until the first run."""
+    from ml.calibrate import OUT as CAL_OUT, verdicts, STREAK_TO_ADOPT, run as _cal_run
+    if not CAL_OUT.exists():                            # first open on a fresh volume: measure now (~15 s)
+        try:
+            _cal_run(log=lambda m, *a: None)
+        except Exception as e:
+            return jsonify({"available": False, "runs": 0, "error": str(e)[:200]})
+    h = pd.read_parquet(CAL_OUT)
+    runs = sorted(h["run_at"].unique())
+    last = h[h["run_at"] == runs[-1]]
+    dials = {}
+    for dial in last["dial"].unique():
+        sub = last[last["dial"] == dial].sort_values("candidate")
+        dials[dial] = [{k: safe_json(v) for k, v in r.items()} for r in sub.to_dict("records")]
+    return jsonify(_native({"available": True, "runs": len(runs), "run_at": runs[-1],
+                            "season": int(last["season"].iloc[0]), "through_week": int(last["through_week"].iloc[0]),
+                            "n_hist": int(last["n_hist"].iloc[0]), "n_cur": int(last["n_cur"].iloc[0]),
+                            "vegas_hist": float(last["vegas_hist"].iloc[0]), "vegas_cur": float(last["vegas_cur"].iloc[0]),
+                            "streak_to_adopt": STREAK_TO_ADOPT, "dials": dials, "verdicts": verdicts()}))
+
+
 @app.route('/api/qb_history')
 def api_qb_history():
     """Per-QB, per-season opponent-adjusted passing table (rolling — grows as the
