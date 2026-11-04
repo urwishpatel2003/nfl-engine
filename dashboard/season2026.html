@@ -781,11 +781,14 @@ function rankCard(d){
 }
 // ── EPA quadrant scatter (Rankings page) ────────────────────────────
 let UNITEPA=null, EPA_MODE='off', EPA_SRC='current', UNITEPA_BY={};    // src: rolling blend vs season-to-date
+let EPA_SRC_BOTH='current';                                             // the offense-vs-defense map's own source
 function setEpaSrc(s){ EPA_SRC=s; UNITEPA=null; viewEpaMap(); }
+function setEpaSrcBoth(s){ EPA_SRC_BOTH=s; viewEpaMap(); }
 const fEpa=v=>(v>=0?'+':'')+Number(v).toFixed(2);
-function epaScatter(mode){
+function epaScatter(mode, data){
   mode = mode || EPA_MODE;
-  const teams=((UNITEPA&&UNITEPA.teams)||[]).filter(t=>t.off_pass!=null);
+  data = data || UNITEPA;                                    // the combined map can use its own source
+  const teams=((data&&data.teams)||[]).filter(t=>t.off_pass!=null);
   if(!teams.length) return '<div class="loading">No EPA data for this season yet.</div>';
   // three maps: offense (pass vs rush) and defense (pass vs rush) share the toggled card;
   // 'both' (offense vs defense, every play — the opponent-adjusted fit over all pass+run
@@ -824,17 +827,38 @@ function epaScatter(mode){
       <image href="${p.t.logo}" x="${(px-R).toFixed(1)}" y="${(py-R).toFixed(1)}" width="${2*R}" height="${2*R}"/></g>`;
   }).join('');
   const lab=(x,y,t,anchor)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" fill="var(--muted)" font-size="10.5" opacity=".85" font-weight="600">${t}</text>`;
+  // axis tick values (EPA/play, as plotted: defense already flipped to "saved"), step chosen
+  // so each axis carries 4-8 labels; a tick at 0 is the league average
+  const step=v=>v>0.3?0.1:0.05, fTick=v=>Math.abs(v)<1e-9?'0':(v>0?'+':'')+v.toFixed(2).replace(/0$/,'');
+  const sx=step(xm), sy=step(ym);
+  const seq=(mx,s)=>{const out=[];for(let v=-Math.floor(mx/s)*s;v<=mx+1e-9;v+=s) out.push(Math.round(v*1000)/1000);return out;};
+  const ticks=seq(xm,sx).map(v=>`<line x1="${X(v).toFixed(1)}" y1="${m.t+ph}" x2="${X(v).toFixed(1)}" y2="${m.t+ph+4}" stroke="var(--line)"/><text x="${X(v).toFixed(1)}" y="${m.t+ph+15}" text-anchor="middle" fill="var(--muted)" font-size="9" opacity=".8">${fTick(v)}</text>`).join('')
+    +seq(ym,sy).map(v=>`<line x1="${m.l-4}" y1="${Y(v).toFixed(1)}" x2="${m.l}" y2="${Y(v).toFixed(1)}" stroke="var(--line)"/><text x="${m.l-6}" y="${(Y(v)+3).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="9" opacity=".8">${fTick(v)}</text>`).join('');
+  // tier lines (combined map only): x + y = offense EPA/play + defense EPA/play saved = net
+  // EPA/play, constant along each diagonal — the same lines Ben Baldwin's tiers chart draws
+  let tiers='';
+  if(mode==='both'){
+    const s=sx, lim=xm+ym;
+    for(let k=-Math.floor(lim/s)*s;k<=lim+1e-9;k+=s){
+      const x1=Math.max(-xm,k-ym), x2=Math.min(xm,k+ym); if(x1>=x2) continue;
+      const strong=Math.abs(k)<1e-9;
+      tiers+=`<line x1="${X(x1).toFixed(1)}" y1="${Y(k-x1).toFixed(1)}" x2="${X(x2).toFixed(1)}" y2="${Y(k-x2).toFixed(1)}" stroke="var(--line)" stroke-width="${strong?1.4:1}" opacity="${strong?.9:.45}"/>`;
+      if(x2>=xm-1e-9){ const yy=Y(k-x2); if(yy>m.t+12&&yy<m.t+ph-12) tiers+=`<text x="${(m.l+pw+4).toFixed(1)}" y="${(yy+3).toFixed(1)}" fill="var(--muted)" font-size="8.5" opacity=".7">${fTick(k)}</text>`; }
+    }
+  }
   return `<svg class="epa-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
     <rect x="${cx}" y="${m.t}" width="${(m.l+pw-cx).toFixed(1)}" height="${(cy-m.t).toFixed(1)}" fill="var(--good)" opacity="0.05"/>
     <rect x="${m.l}" y="${cy}" width="${(cx-m.l).toFixed(1)}" height="${(m.t+ph-cy).toFixed(1)}" fill="var(--bad)" opacity="0.05"/>
+    ${tiers}
     <rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="none" stroke="var(--line)"/>
     <line x1="${cx.toFixed(1)}" y1="${m.t}" x2="${cx.toFixed(1)}" y2="${m.t+ph}" stroke="var(--line)" stroke-dasharray="4 4"/>
     <line x1="${m.l}" y1="${cy.toFixed(1)}" x2="${m.l+pw}" y2="${cy.toFixed(1)}" stroke="var(--line)" stroke-dasharray="4 4"/>
+    ${ticks}
     ${lab(m.l+pw-6,m.t+15,cfg.cGood,'end')}${lab(m.l+6,m.t+ph-8,cfg.cBad,'start')}
     ${lab(m.l+6,m.t+15,cfg.cTL,'start')}${lab(m.l+pw-6,m.t+ph-8,cfg.cBR,'end')}
     ${lab(cx,m.t+ph+34,cfg.xlab,'middle')}
     <text transform="translate(18,${m.t+ph/2}) rotate(-90)" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="600">${cfg.ylab}</text>
-    <text x="${cx+4}" y="${m.t+ph+15}" fill="var(--muted)" font-size="9" opacity=".7">league avg</text>
+    <text x="${(m.l+pw-4).toFixed(1)}" y="${(cy-4).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="9" opacity=".7">league avg</text>
     ${dots}</svg>`;
 }
 function wireEpaTips(){
@@ -969,9 +993,12 @@ async function viewRankings(){
 async function viewEpaMap(){
   if(!UNITEPA_BY.current){ try{ UNITEPA_BY.current=await j('/api/unit_epa?season=current'); }catch(e){ UNITEPA_BY.current={teams:[]}; } }
   const cs=UNITEPA_BY.current.state, inProg=!!(cs&&cs.in_progress);
-  if(EPA_SRC==='raw' && inProg && !UNITEPA_BY.raw){ try{ UNITEPA_BY.raw=await j('/api/unit_epa?season='+cs.season); }catch(e){ UNITEPA_BY.raw={teams:[]}; } }
+  if((EPA_SRC==='raw'||EPA_SRC_BOTH==='raw') && inProg && !UNITEPA_BY.raw){ try{ UNITEPA_BY.raw=await j('/api/unit_epa?season='+cs.season); }catch(e){ UNITEPA_BY.raw={teams:[]}; } }
   UNITEPA = (EPA_SRC==='raw' && inProg) ? UNITEPA_BY.raw : UNITEPA_BY.current;
-  const es=cs, eLbl=inProg?(EPA_SRC==='raw'?`${es.season} season to date · through week ${es.weeks_played} · unshrunk`:`${es.season} through week ${es.weeks_played} · ${Math.round(es.blend_w*100)}% this season / ${100-Math.round(es.blend_w*100)}% ${es.prior}`):`${UNITEPA.season||''}`;
+  const dataBoth = (EPA_SRC_BOTH==='raw' && inProg) ? UNITEPA_BY.raw : UNITEPA_BY.current;
+  const es=cs, lblFor=src=>inProg?(src==='raw'?`${es.season} season to date · through week ${es.weeks_played} · unshrunk`:`${es.season} through week ${es.weeks_played} · ${Math.round(es.blend_w*100)}% this season / ${100-Math.round(es.blend_w*100)}% ${es.prior}`):`${UNITEPA.season||''}`;
+  const eLbl=lblFor(EPA_SRC), eLbl2=lblFor(EPA_SRC_BOTH);
+  const srcSeg=(cur,fn,id)=>inProg?`<span class="seg" id="${id}"><button class="${cur==='current'?'on':''}" onclick="${fn}('current')">Rolling</button><button class="${cur==='raw'?'on':''}" onclick="${fn}('raw')">Season to date</button></span>`:'';
   app().innerHTML = `
     <div class="note"><b>Unit EPA Map</b> — opponent-adjusted EPA/play split into pass vs rush for each side of the ball.
       ${inProg?(EPA_SRC==='raw'?`<b>Season to date:</b> only ${es.season} games, no shrinkage — the opponent adjustment has one game of schedule to work with, so read it as "what happened", not "how good they are".`
@@ -992,13 +1019,14 @@ async function viewEpaMap(){
     </div></div>
     <div class="pad"><div class="card">
       <h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <span>Offense vs Defense <span style="color:var(--muted);font-weight:400;font-size:12px">${eLbl} · opponent-adjusted · EPA / play over every play</span></span>
+        <span>Offense vs Defense <span style="color:var(--muted);font-weight:400;font-size:12px">${eLbl2} · opponent-adjusted · EPA / play over every play</span></span>
+        ${srcSeg(EPA_SRC_BOTH,'setEpaSrcBoth','epa-src-both')}
       </h2>
-      <div class="epa-wrap"><div id="epa-chart-both">${epaScatter('both')}</div><div class="epa-tip"></div></div>
+      <div class="epa-wrap"><div id="epa-chart-both">${epaScatter('both', dataBoth)}</div><div class="epa-tip"></div></div>
       <div class="epa-leg">
         <span><i style="background:var(--good);opacity:.5"></i>Top-right = complete team</span>
         <span><i style="background:var(--bad);opacity:.5"></i>Bottom-left = bad on both sides</span>
-        <span>Across = offense EPA/play · up = defense EPA/play saved · the fit over all pass and run plays, so each team's own run/pass mix counts</span>
+        <span>Across = offense EPA/play · up = defense EPA/play saved · diagonals = equal net EPA/play (offense + defense saved), labelled at the right edge · the fit over all pass and run plays, so each team's own run/pass mix counts</span>
       </div>
     </div></div>`;
   wireEpaTips();
