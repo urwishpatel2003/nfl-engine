@@ -160,7 +160,7 @@ def adjusted_units() -> dict:
     for t in sorted(set(cur) | set(pri)):
         wt = float(w.get(t, 0.0))
         rec = {}
-        for k in ("off_pass", "off_rush", "def_pass", "def_rush"):
+        for k in ("off_pass", "off_rush", "def_pass", "def_rush", "off_all", "def_all"):
             cv, pv = cur.get(t, {}).get(k), pri.get(t, {}).get(k)
             if cv is None and pv is None:
                 continue

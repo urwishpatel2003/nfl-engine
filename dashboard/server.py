@@ -226,6 +226,7 @@ def api_unit_epa():
             "color": m.get("team_color") or "#334155", "logo": m.get("team_logo_espn", ""),
             "off_pass": u.get("off_pass"), "off_rush": u.get("off_rush"),
             "def_pass": u.get("def_pass"), "def_rush": u.get("def_rush"),
+            "off_all": u.get("off_all"), "def_all": u.get("def_all"),   # all plays: the combined offense-vs-defense view
         })
     payload = {"season": season, "mode": arg, "teams": recs,
                "state": st if (arg == 'current' and st["in_progress"]) else None}

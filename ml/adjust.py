@@ -38,8 +38,11 @@ LAMBDA_PLAYS = 40
 
 
 def adjusted_unit_epa(season: int, iters: int = 15) -> dict:
-    """{team: {off_pass, off_rush, def_pass, def_rush}} opponent-adjusted EPA/play
-    (ridge-regularised alternating least squares, see LAMBDA_PLAYS)."""
+    """{team: {off_pass, off_rush, def_pass, def_rush, off_all, def_all}} opponent-adjusted
+    EPA/play (ridge-regularised alternating least squares, see LAMBDA_PLAYS). `*_all` is the
+    same fit over every pass AND run play — the team's overall EPA/play, which weights the
+    phases by how often the team actually ran each (the mean of the two splits would not),
+    for the combined offense-vs-defense view of the Unit EPA Map."""
     if season in _ADJ_CACHE:
         return _ADJ_CACHE[season]
     p = RAW / f"pbp_{season}.parquet"
@@ -49,7 +52,8 @@ def adjusted_unit_epa(season: int, iters: int = 15) -> dict:
     d = d[(d["week"] <= 18) & d["epa"].notna() & d["posteam"].notna() & d["defteam"].notna()]
 
     out = {}
-    for kind, sub in [("pass", d[d["play_type"] == "pass"]), ("rush", d[d["play_type"] == "run"])]:
+    for kind, sub in [("pass", d[d["play_type"] == "pass"]), ("rush", d[d["play_type"] == "run"]),
+                      ("all", d[d["play_type"].isin(["pass", "run"])])]:
         if sub.empty:
             continue
         lg = float(sub["epa"].mean())
