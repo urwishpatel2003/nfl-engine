@@ -587,7 +587,8 @@ _PFF_COMPARE = None
 def api_calibration():
     """The weekly self-measurement of the blend dials (ml/calibrate): latest run's table per
     dial + the adoption-rule verdicts (reported, never applied). Empty until the first run."""
-    from ml.calibrate import OUT as CAL_OUT, verdicts, STREAK_TO_ADOPT, run as _cal_run
+    from ml.calibrate import (OUT as CAL_OUT, verdicts, STREAK_TO_ADOPT, STREAK_LEDGER, LEDGER_MIN_N,
+                              ledger_stats, run as _cal_run)
     if not CAL_OUT.exists():                            # first open on a fresh volume: measure now (~15 s)
         try:
             _cal_run(log=lambda m, *a: None)
@@ -600,11 +601,18 @@ def api_calibration():
     for dial in last["dial"].unique():
         sub = last[last["dial"] == dial].sort_values("candidate")
         dials[dial] = [{k: safe_json(v) for k, v in r.items()} for r in sub.to_dict("records")]
+    hist_rows = last[last["n_hist"] > 0] if "n_hist" in last.columns else last
+    scale = hist_rows.iloc[0] if len(hist_rows) else last.iloc[0]
+    try:
+        ledger = ledger_stats()
+    except Exception as e:
+        ledger = {"error": str(e)[:200]}
     return jsonify(_native({"available": True, "runs": len(runs), "run_at": runs[-1],
                             "season": int(last["season"].iloc[0]), "through_week": int(last["through_week"].iloc[0]),
-                            "n_hist": int(last["n_hist"].iloc[0]), "n_cur": int(last["n_cur"].iloc[0]),
-                            "vegas_hist": float(last["vegas_hist"].iloc[0]), "vegas_cur": float(last["vegas_cur"].iloc[0]),
-                            "streak_to_adopt": STREAK_TO_ADOPT, "dials": dials, "verdicts": verdicts()}))
+                            "n_hist": int(scale["n_hist"]), "n_cur": int(scale["n_cur"]),
+                            "vegas_hist": safe_json(scale["vegas_hist"]), "vegas_cur": safe_json(scale["vegas_cur"]),
+                            "streak_to_adopt": STREAK_TO_ADOPT, "streak_ledger": STREAK_LEDGER, "ledger_min_n": LEDGER_MIN_N,
+                            "ledger": ledger, "dials": dials, "verdicts": verdicts()}))
 
 
 @app.route('/api/qb_history')
@@ -2321,6 +2329,10 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
                        "notes": ctx["notes"], "home_delta": ctx["home_delta"], "away_delta": ctx["away_delta"]}
     if "components" in pred:                    # same home-positive convention; the pieces still sum
         pred["components"]["context"] = round(ctx["home_delta"] - ctx["away_delta"], 2)
+        # the pieces + the calibration factor ride into the ledger (ml/ledger COLS) so the
+        # talent/units weight and the calibration can be re-measured on the frozen record
+        fields["components"] = dict(pred["components"])
+        fields["cal"] = pred.get("calibration")
     return fields, pred
 
 
@@ -3475,7 +3487,7 @@ def clear_caches(scope: str = "full"):
     _SCHED_PRED.clear()
     _LINE_CACHE.clear()                                  # line_metrics is rebuilt by the refresh
     for mod, attr in [("ml.matchup_engine", "_UNITS"), ("ml.matchup_engine", "_CAL"), ("ml.matchup_engine", "_MT_CACHE"),
-                      ("ml.squad", "_PCT_CACHE"),
+                      ("ml.squad", "_PCT_CACHE"), ("ml.squad", "_PFF_SNAPS"),   # playing time moves weekly with the PFF pull
                       ("ml.squad", "_META_CACHE"), ("ml.squad", "_PBP_AGG"), ("ml.squad", "_SKILL_CACHE"),
                       ("ml.projections", "_PROFILE_CACHE"), ("ml.projections", "_QBDEPTH_CACHE"),
                       ("ml.projections", "_RANK_CACHE"), ("ml.projections", "_TV_CACHE"),

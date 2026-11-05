@@ -19,6 +19,19 @@ The engine-level dials (QB-out penalty scale, PFF dial, roster-talent prior) can
 replayed over 2021-25 — no PFF history, no injury replay — so they stay on the manual 2026
 replay harness (scratchpad wf_qb.py, see memory) and are not in this job.
 
+Dials measured on the FROZEN LEDGER (since 2026-11-05 every pre-kickoff row carries the
+prediction's pieces — dashboard `components` + the calibration factor — so the two biggest
+in-game dials can be re-priced on the record of what was actually on the board):
+  TALENT_W    ml/matchup_engine raw_margin = 0.55·roster-talent + 0.45·unit-matchup.
+  CAL_MARGIN  the market calibration that shrinks everything but home field (final = hfa +
+              cal·(raw − hfa)), 0.80 as fitted.
+These have ONE block (this season's frozen rows, from LEDGER_MIN_N graded games on), so the
+rule is stricter: beat the current setting by more than one standard error in
+STREAK_LEDGER consecutive weekly runs. Also reported from the ledger, as statistics not
+dials: the home lean (mean actual − predicted margin of every frozen row) and, for weeks
+graded against a pinned contest sheet, the LINE MOVE — the live book at the Saturday lock
+vs the Wednesday contest number — with the cover rate of following the move.
+
 Adoption rule (REPORTED, NOT APPLIED): a candidate "would be adopted" when, on BOTH blocks
 (2021-25 and the current season to date), its MAE beats the current setting's by more than
 the standard error of the paired per-game difference, in two consecutive weekly runs. One
@@ -32,6 +45,7 @@ each run; refresh-managed on the volume (the server's log is the one the page sh
 CLI: python -m ml.calibrate           (prints the table; also what the refresh calls)
 """
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -48,6 +62,102 @@ K_GRID = [1, 2, 3, 4, 5, 6, 8, 10, 15]
 HFA_GRID = [0.0, 1.0, 1.5, 2.0, 2.5, 3.0]
 HFA_CURRENT = 2.0           # league-average of ml/squad.team_hfa (the harness's flat constant)
 STREAK_TO_ADOPT = 2         # consecutive weekly runs the rule must clear before it would adopt
+
+# ── ledger dials (one block: this season's frozen record) ─────────────
+TALENT_W_CURRENT = 0.55     # ml/matchup_engine: raw_margin = 0.55·roster + 0.45·units
+TALENT_GRID = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85]
+CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # CAL_MARGIN's current value is read off the rows (0.80 as fitted)
+LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
+STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
+_UNIT_KEYS = ("base", "pass", "rush", "st", "coaching")
+_REST_KEYS = ("injuries", "scheme", "context")
+
+
+def _ledger_games() -> pd.DataFrame:
+    """Frozen-before-kickoff ledger rows that carry the prediction's pieces, joined to the final
+    score, with the UNCALIBRATED talent and unit margins recovered: the stored components are
+    cal·0.55·(roster − hfa) and cal·0.45·(units), so R = roster/(cal·0.55), U = units/(cal·0.45)."""
+    from ml.ledger import load
+    empty = pd.DataFrame(columns=["game_id", "season", "week", "actual", "pred", "hfa", "R", "U", "rest", "cal"])
+    try:
+        l = load()
+    except Exception:
+        return empty
+    if not len(l) or "components" not in l.columns:
+        return empty
+    l = l[l["components"].notna() & pd.to_numeric(l["cal"], errors="coerce").notna()].copy()
+    if not len(l):
+        return empty
+    s = pd.read_parquet(RAW / "schedules.parquet", columns=["game_id", "home_score", "away_score"]).dropna()
+    l = l.merge(s, on="game_id")
+    if not len(l):
+        return empty
+    comps = l["components"].map(lambda x: json.loads(x) if isinstance(x, str) else {})
+    get = lambda k: comps.map(lambda c: float(c.get(k, 0.0) or 0.0))
+    cal = pd.to_numeric(l["cal"], errors="coerce").replace(0, np.nan)
+    out = pd.DataFrame({"game_id": l["game_id"], "season": l["season"].astype(int), "week": l["week"].astype(int),
+                        "actual": (l["home_score"] - l["away_score"]).astype(float),
+                        "pred": pd.to_numeric(l["pred_margin"], errors="coerce"),
+                        "hfa": get("hfa"), "cal": cal,
+                        "R": get("roster") / (cal * TALENT_W_CURRENT),
+                        "U": sum(get(k) for k in _UNIT_KEYS) / (cal * (1 - TALENT_W_CURRENT)),
+                        "rest": sum(get(k) for k in _REST_KEYS)})
+    return out.dropna(subset=["R", "U", "actual"])
+
+
+def ledger_predictions(l: pd.DataFrame, ws: list, cals: list, cal_cur: float) -> pd.DataFrame:
+    """Candidate margins rebuilt from the pieces: W{w} re-weights talent vs units at the current
+    calibration; C{c} re-calibrates at the current talent weight. W0.55 == C{cal_cur} == the board."""
+    d = l.copy()
+    for w in ws:
+        d[f"W{w}"] = d["hfa"] + d["cal"] * (w * d["R"] + (1 - w) * d["U"]) + d["rest"]
+    for c in cals:
+        d[f"C{c}"] = d["hfa"] + c * (TALENT_W_CURRENT * d["R"] + (1 - TALENT_W_CURRENT) * d["U"]) + d["rest"]
+    return d
+
+
+def ledger_stats() -> dict:
+    """Statistics (not dials) off the frozen ledger: how many rows carry pieces, the home lean,
+    and the line move on contest-graded weeks (live book at lock − pinned contest number, home
+    perspective: > 0 = the market moved toward the home side after the sheet was set)."""
+    from ml.ledger import load
+    out = {"n_components": 0, "min_n": LEDGER_MIN_N}
+    try:
+        l = load()
+    except Exception:
+        return out
+    if not len(l):
+        return out
+    s = pd.read_parquet(RAW / "schedules.parquet", columns=["game_id", "home_score", "away_score"]).dropna()
+    g = l.merge(s, on="game_id")
+    g["actual"] = g["home_score"] - g["away_score"]
+    g["pred"] = pd.to_numeric(g["pred_margin"], errors="coerce")
+    if "components" in g.columns:
+        out["n_components"] = int(g["components"].notna().sum())
+    f = g.dropna(subset=["pred"])
+    if len(f) > 1:
+        res = f["actual"] - f["pred"]
+        out["home_lean"] = {"n": int(len(f)), "mean": round(float(res.mean()), 2),
+                            "se": round(float(res.std(ddof=1) / np.sqrt(len(f))), 2)}
+    if "market_spread" in g.columns:
+        m = g[g["market_spread"].notna() & g["vegas_spread"].notna() &
+              ~g["line_source"].isin(["live", "nflverse"])].copy()
+        if len(m):
+            m["move"] = pd.to_numeric(m["market_spread"], errors="coerce") - pd.to_numeric(m["vegas_spread"], errors="coerce")
+            m = m[m["move"].abs() >= 0.5]                           # a real move, not a half-point of noise
+            cover_home = m["actual"] - m["vegas_spread"]           # > 0 the home side covers the contest number
+            push = cover_home == 0
+            follow_home = m["move"] > 0
+            follow_win = ((follow_home & (cover_home > 0)) | (~follow_home & (cover_home < 0))) & ~push
+            ours_home = m["ats_pick"] == m["home"]
+            agree = ours_home == follow_home
+            ours_win = ((ours_home & (cover_home > 0)) | (~ours_home & (cover_home < 0))) & ~push
+            out["line_move"] = {"n": int((~push).sum()), "follow_w": int(follow_win.sum()),
+                                "follow_l": int(((~push) & ~follow_win).sum()),
+                                "agree_n": int((agree & ~push).sum()), "agree_w": int((agree & ours_win).sum()),
+                                "against_n": int((~agree & ~push).sum()), "against_w": int((~agree & ours_win).sum()),
+                                "mean_abs_move": round(float(m["move"].abs().mean()), 2)}
+    return out
 
 
 def _games() -> pd.DataFrame:
@@ -129,7 +239,27 @@ def run(log=print, write: bool = True) -> pd.DataFrame:
                          "candidate": float(value), "current": float(current), "is_current": float(value) == float(current),
                          "mae_hist": h["mae"], "diff_hist": h["diff"], "se_hist": h["se"], "n_hist": h["n"],
                          "mae_cur": c["mae"], "diff_cur": c["diff"], "se_cur": c["se"], "n_cur": c["n"],
-                         "vegas_hist": vegas["hist"], "vegas_cur": vegas["cur"], "clears": clears})
+                         "vegas_hist": vegas["hist"], "vegas_cur": vegas["cur"], "clears": clears, "season_only": False})
+    # ── the frozen-ledger dials: one block, stricter streak ──────────
+    lg = _ledger_games()
+    lg = lg[lg["season"] == cur_season] if len(lg) else lg
+    ledger_dials = []
+    if len(lg) >= LEDGER_MIN_N:
+        cal_cur = round(float(lg["cal"].median()), 2)
+        ld = ledger_predictions(lg, TALENT_GRID, sorted(set(CAL_GRID) | {cal_cur}), cal_cur)
+        all_ = pd.Series(True, index=ld.index)
+        ledger_dials = [("TALENT_W", TALENT_W_CURRENT, [(f"W{w}", w) for w in TALENT_GRID], f"W{TALENT_W_CURRENT}"),
+                        ("CAL_MARGIN", cal_cur, [(f"C{c}", c) for c in sorted(set(CAL_GRID) | {cal_cur})], f"C{cal_cur}")]
+        vl = float((ld["pred"] - ld["actual"]).abs().mean())   # the board as graded, for scale
+        for dial, current, cands, base in ledger_dials:
+            for col, value in cands:
+                c = _compare(ld, col, base, all_)
+                rows.append({"run_at": run_at, "season": cur_season, "through_week": through, "dial": dial,
+                             "candidate": float(value), "current": float(current), "is_current": float(value) == float(current),
+                             "mae_hist": np.nan, "diff_hist": np.nan, "se_hist": np.nan, "n_hist": 0,
+                             "mae_cur": c["mae"], "diff_cur": c["diff"], "se_cur": c["se"], "n_cur": c["n"],
+                             "vegas_hist": np.nan, "vegas_cur": vl, "clears": bool(c["diff"] < -c["se"]) if c["n"] else False,
+                             "season_only": True})
     out = pd.DataFrame(rows)
     if write:
         old = pd.read_parquet(OUT) if OUT.exists() else pd.DataFrame()
@@ -146,6 +276,16 @@ def run(log=print, write: bool = True) -> pd.DataFrame:
             mark = " <-- clears both blocks" if r.clears else ("   (current)" if r.is_current else "")
             log(f"    {r.candidate:>9g}   {r.mae_hist:7.3f}   {r.mae_cur:7.3f}   {r.diff_hist:+.3f} ± {r.se_hist:.3f}   "
                 f"{r.diff_cur:+.3f} ± {r.se_cur:.3f}{mark}")
+    if ledger_dials:
+        log(f"  frozen ledger {cur_season}: {len(lg)} graded rows with pieces · board MAE {vl:.2f}")
+        for dial, current, _, _ in ledger_dials:
+            sub = out[out["dial"] == dial]
+            log(f"  {dial} (current {current:g}, ledger only):  candidate   MAE {cur_season}   Δ ± se")
+            for r in sub.itertuples():
+                mark = " <-- clears (season block)" if r.clears else ("   (current)" if r.is_current else "")
+                log(f"    {r.candidate:>9g}   {r.mae_cur:7.3f}   {r.diff_cur:+.3f} ± {r.se_cur:.3f}{mark}")
+    else:
+        log(f"  frozen ledger dials: collecting — {len(lg)} of {LEDGER_MIN_N} graded rows with pieces")
     for v in verdicts(out if not write else None):
         log(f"  verdict {v['dial']}: {v['text']}")
     return out
@@ -160,11 +300,17 @@ def verdicts(latest: pd.DataFrame | None = None) -> list:
     if hist.empty:
         return []
     out = []
+    if "season_only" not in hist.columns:                 # logs written before the ledger dials existed
+        hist["season_only"] = False
+    hist["season_only"] = hist["season_only"].fillna(False).astype(bool)
     runs = sorted(hist["run_at"].unique())
     last = hist[hist["run_at"] == runs[-1]]
     for dial in last["dial"].unique():
         sub = last[last["dial"] == dial]
         curr = sub[sub["is_current"]].iloc[0]
+        season_only = bool(curr["season_only"])
+        need = STREAK_LEDGER if season_only else STREAK_TO_ADOPT
+        blocks = "the season block" if season_only else "both blocks"
         best = sub.sort_values("mae_cur").iloc[0]
         cleared = sub[sub["clears"]]
         pick = cleared.sort_values("mae_cur").iloc[0] if len(cleared) else None
@@ -176,17 +322,21 @@ def verdicts(latest: pd.DataFrame | None = None) -> list:
                     streak += 1
                 else:
                     break
-        would_adopt = pick is not None and streak >= STREAK_TO_ADOPT
+        would_adopt = pick is not None and streak >= need
         if pick is None:
-            text = (f"keep {curr['current']:g} — no candidate beats it beyond noise on both blocks "
+            text = (f"keep {curr['current']:g} — no candidate beats it beyond noise on {blocks} "
                     f"(best this season {best['candidate']:g}, Δ {best['diff_cur']:+.2f} ± {best['se_cur']:.2f})")
+        elif would_adopt and season_only:
+            text = (f"WOULD ADOPT {pick['candidate']:g} (cleared {streak} runs running on the frozen ledger: "
+                    f"Δ {int(pick['season'])} {pick['diff_cur']:+.2f} ± {pick['se_cur']:.2f}, n={int(pick['n_cur'])}) — not applied")
         elif would_adopt:
             text = (f"WOULD ADOPT {pick['candidate']:g} (cleared {streak} runs running: Δ 2021-{int(pick['season']) - 1} "
                     f"{pick['diff_hist']:+.2f} ± {pick['se_hist']:.2f}, Δ {int(pick['season'])} {pick['diff_cur']:+.2f} ± {pick['se_cur']:.2f}) — not applied")
         else:
-            text = (f"watch {pick['candidate']:g} — clears both blocks this run ({streak} of {STREAK_TO_ADOPT} needed)")
+            text = (f"watch {pick['candidate']:g} — clears {blocks} this run ({streak} of {need} needed)")
         out.append({"dial": dial, "current": float(curr["current"]), "best_cur": float(best["candidate"]),
                     "candidate": float(pick["candidate"]) if pick is not None else None, "streak": int(streak),
+                    "need": int(need), "season_only": season_only,
                     "would_adopt": bool(would_adopt), "text": text, "run_at": runs[-1],
                     "season": int(curr["season"]), "through_week": int(curr["through_week"])})
     return out

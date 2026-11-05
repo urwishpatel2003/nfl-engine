@@ -639,19 +639,73 @@ def _pff_table() -> pd.DataFrame | None:
     return d
 
 
+_PFF_SNAPS = None
+# playing time per PFF player this season, summed over the role tables of the weekly pull:
+# (file, column). A lineman is pass-block + run-block snaps, a receiver routes (+ carries), a
+# QB passing snaps, a defender defensive snaps. Season tables, so they also say who has NOT
+# played (an IR'd starter: zero).
+_PFF_SNAP_SRC = [("pff_season_passing.parquet", "passing_snaps"),
+                 ("pff_season_receiving.parquet", "routes"),
+                 ("pff_season_rushing.parquet", "attempts"),
+                 ("pff_season_pass_blocking.parquet", "snap_counts_pass_block"),
+                 ("pff_season_run_blocking.parquet", "snap_counts_run_block"),
+                 ("pff_season_defense.parquet", "snap_counts_defense")]
+
+
+def _pff_snaps() -> pd.Series | None:
+    """pff player_id → season-to-date playing time (see _PFF_SNAP_SRC); None without the pull."""
+    global _PFF_SNAPS
+    if _PFF_SNAPS is None:
+        parts = []
+        for name, col in _PFF_SNAP_SRC:
+            p = PROC / name
+            if not p.exists():
+                continue
+            try:
+                t = pd.read_parquet(p, columns=["player_id", col])
+                parts.append(pd.Series(pd.to_numeric(t[col], errors="coerce").fillna(0.0).to_numpy(),
+                                       index=t["player_id"].to_numpy()))
+            except Exception:
+                continue
+        _PFF_SNAPS = pd.concat(parts).groupby(level=0).sum() if parts else pd.Series(dtype=float)
+    return _PFF_SNAPS if len(_PFF_SNAPS) else None
+
+
 def _pff_unit_scores(teams) -> pd.DataFrame | None:
-    """Per-team PFF unit grades from current rosters, or None when no PFF data exists."""
+    """Per-team PFF unit grades, or None when no PFF data exists.
+
+    THE MEN WHO PLAY: each unit is the snap-weighted grade of its top-N players BY PLAYING
+    TIME this season (_pff_snaps), not the best N grades on the roster. The roster rule rated
+    Carolina's line with Moton and Ekwonu (both on IR all season) and Lewis (out for the third
+    time), and Denver's with a third-string tackle over the guard who plays every snap — and
+    then the injury layer charged for the hurt starters a second time. Measured 2026 wk8
+    (scratchpad ol_snapw.py): rank corr 0.85 with the roster rule, ±1.5 talent-rating points
+    at most (WAS, HOU, CAR, LAC down — teams playing backups; TEN, PIT, CIN up).
+    Before any snaps exist (preseason / week 1) it falls back to the roster rule on PFF's
+    qualifying grades, so August cards still rate."""
     d = _pff_table()
     if d is None:
         return None
-    if "qualifies" in d.columns:                    # PFF's own snap minimum — kills noise grades
-        d = d[d["qualifies"]]
+    snaps = _pff_snaps()
+    if snaps is not None and "pff_id" in d.columns:
+        d = d.assign(_w=d["pff_id"].map(snaps).fillna(0.0))
+    else:
+        d = d.assign(_w=0.0)
+    q = d[d["qualifies"]] if "qualifies" in d.columns else d     # the no-snaps fallback cohort
     out = pd.DataFrame(index=teams)
     for unit, (poss, col, topn) in _PFF_UNIT_AGG.items():
         if col not in d.columns:
             continue
         sub = d[d["position"].isin(poss)].dropna(subset=[col])
-        out[unit] = sub.groupby("team")[col].apply(lambda s: s.nlargest(topn).mean())
+        qsub = q[q["position"].isin(poss)].dropna(subset=[col])
+
+        def agg(g, _qsub=qsub, _col=col, _topn=topn):
+            if g["_w"].sum() > 0:
+                g = g.nlargest(_topn, "_w")
+                return float(np.average(g[_col], weights=g["_w"]))
+            t = _qsub[_qsub["team"] == g.name][_col]           # nobody has played: roster top-N
+            return float(t.nlargest(_topn).mean()) if len(t) else np.nan
+        out[unit] = sub.groupby("team").apply(agg)
     return out
 
 

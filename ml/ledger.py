@@ -27,6 +27,7 @@ Storage: data/processed/picks_ledger.parquet — refresh-managed on the server v
 overwritten by a deploy) and git-ignored (the laptop's ledger is not the site's).
 """
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -46,7 +47,12 @@ COLS = ["game_id", "season", "week", "home", "away", "kickoff_utc", "locked_at",
         "vegas_spread", "vegas_total", "home_ml", "away_ml", "line_source",
         "ats_pick", "edge", "cover_prob", "pick_rank", "pick_tier",
         "total_pick", "total_prob",
-        "ml_pick", "ml_prob", "ml_odds", "ml_implied"]
+        "ml_pick", "ml_prob", "ml_odds", "ml_implied",
+        # since 2026-11-05: the live BOOK line when the graded line is a pinned contest sheet
+        # (the Wednesday number vs the market at lock — ml/calibrate's line-move check), and
+        # the prediction's pieces (dashboard components dict as JSON + the market calibration
+        # factor) so ml/calibrate can re-weight talent vs units on the frozen record.
+        "market_spread", "components", "cal"]
 
 
 # ── time / odds helpers ───────────────────────────────────────────────
@@ -220,6 +226,9 @@ def record(season: int, week: int, games: list, now: datetime | None = None) -> 
             "pick_rank": g.get("pick_rank"), "pick_tier": g.get("pick_tier"),
             "total_pick": g.get("total_pick"), "total_prob": g.get("total_prob"),
             "ml_pick": ml_pick, "ml_prob": ml_prob, "ml_odds": ml_odds, "ml_implied": ml_imp,
+            "market_spread": g.get("market_spread"),
+            "components": json.dumps(g["components"]) if isinstance(g.get("components"), dict) else None,
+            "cal": g.get("cal"),
         })
     if not rows:
         return 0
@@ -229,7 +238,7 @@ def record(season: int, week: int, games: list, now: datetime | None = None) -> 
     out = pd.concat([old, new], ignore_index=True)
     for c in ("pred_home", "pred_away", "pred_margin", "pred_total", "home_win_prob", "vegas_spread",
               "vegas_total", "home_ml", "away_ml", "edge", "cover_prob", "pick_rank", "total_prob",
-              "ml_prob", "ml_odds", "ml_implied"):
+              "ml_prob", "ml_odds", "ml_implied", "market_spread", "cal"):
         out[c] = pd.to_numeric(out[c], errors="coerce")
     PROC.mkdir(parents=True, exist_ok=True)
     out.to_parquet(LEDGER, index=False)

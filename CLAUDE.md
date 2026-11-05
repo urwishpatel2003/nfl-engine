@@ -46,10 +46,13 @@ fetch_data.py ──▶ data/raw/*.parquet ──▶ engine/ build steps ──�
    (and the League Stats "Pass set" column) is PFF's TRUE PASS SET pass-block grade of the
    linemen who actually play, snap-weighted per T/G/C, ½ T + ⅓ G + ⅙ C — Ben Baldwin's
    table, reproduced cell for cell from `pff_season_pass_blocking.parquet` (2026-11-05).
-   NOTE the roster-talent OL unit (`ml/squad._PFF_UNIT_AGG["ol"]`) is still the top-5
-   linemen on the roster by overall grade, IR'd players included; snap-weighting it was
-   quantified (scratchpad `ol_snapw.py`: ±1.5 rating pts, DEN 1st → 2nd, CAR 17th → 24th)
-   but not adopted — one prior PFF season on disk, so no backtest; owner's call.
+   The roster-talent PFF units (`ml/squad._pff_unit_scores`, all six) are THE MEN WHO PLAY
+   since 2026-11-05: each unit is the snap-weighted grade of its top-N players by season
+   playing time (`_pff_snaps`, summed over the weekly pull's role tables), not the best N
+   grades on the roster (which counted IR'd starters, then the injury layer charged for them
+   again). Measured at wk8: rank corr 0.93 with the roster rule, moves up to 4.6 talent-rating
+   points (TEN, DET, SF, LV up; GB, HOU, BAL, NE down — teams whose best-graded players do not
+   play). Before any snaps exist it falls back to the roster rule.
 2. **Build engine** (in order; orchestrated by `run_engine.py`):
    - `engine/composite.py` → `composite_scores.parquet` — 0-100 player scores per (season, week)
    - `engine/styles.py` → `team_styles.parquet` — team offensive/defensive style profiles from PBP
@@ -174,6 +177,18 @@ standard error on BOTH blocks in two consecutive weekly runs. The job NEVER move
 2026-11-04: "build it with the adoption rule reporting only"); the owner changes `K_GAMES` by
 hand when the card says so. Engine-level dials (QB-out penalty, PFF dial, roster prior) cannot
 be replayed over past seasons and stay on the manual 2026 replay harness.
+
+Two more dials are measured on the FROZEN LEDGER (since 2026-11-05 every pre-kickoff ledger row
+carries the prediction's `components` as JSON + the calibration factor `cal`, written by
+`_predict_scheduled` → `ml.ledger.record`): `TALENT_W` (0.55 roster-talent vs 0.45 units in
+`ml/matchup_engine._raw_project`) and `CAL_MARGIN` (0.80). One block only, so they report from
+`LEDGER_MIN_N` (40) graded rows and need `STREAK_LEDGER` (3) consecutive runs. The same card shows
+two ledger STATISTICS: the home lean (actual − predicted margin; the board ran ~1 pt home-heavy
+through wk8) and, for contest-graded weeks, the LINE MOVE — `market_spread` (the live book at the
+Saturday lock) is now stored beside the pinned Circa `vegas_spread`, and the card reports the
+cover rate of following the move and of our pick with/against it. Owner's direction (2026-11-05):
+once a season of contest weeks confirms it, rank the Circa five by contest-line-vs-market with
+the model as tiebreak and veto — not before.
 
 ## One game, one number
 
