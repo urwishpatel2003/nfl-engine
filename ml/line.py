@@ -61,6 +61,12 @@ RESULT (2026-11-04, first build; n=1119 games 2021-25 weeks 4+, home − away to
   above. So: the trenches predict margins, the market prices them, and the engine's existing
   inputs (team EPA, PFF units) already carry what they carry. The module is a RATING /
   display layer (OL and DL in points, per game and to-date), not a new score term.
+  RERUN 2026-11-05 with 2026 wk4-8 included (n=1191; the running season is printed on its
+  own): trench vs cover t=+1.56 (2026 alone +0.80), ol_diff t=+2.11 stable (+0.39/+0.38 per
+  half; 2026 alone +0.28), prs_diff t=−2.17 stable. Same 88-game replay: residual t=+1.18,
+  MAE 8.810 → 8.806 at k=0.25 (noise), +0.5·trench flips 11 of 83 picks for one extra
+  cover. Verdict unchanged: the market prices it, our inputs already carry it. Re-test
+  when 2026 is complete; the owner asked for this check on the DEN@CAR wk9 trench edge (+6.1).
   Validation vs ESPN tracking win rates (Spearman, season-final): 2024 all four metrics
   r≈+0.4 (p<0.03); 2025 pass_rush r=+0.59, others +0.25..+0.30; rapm_dl vs RSWR +0.53.
   Ridge alpha for the 22-man plus-minus: 3000 (holdout r=+0.037 at play level; the player
@@ -391,7 +397,7 @@ def backtest(tg: pd.DataFrame | None = None, min_week: int = 4):
     sys.path.insert(0, str(ROOT))
     from backtest_factors import report
     tg = tg if tg is not None else pd.read_parquet(OUT)
-    d = _game_table(tg)
+    d = _game_table(tg, seasons=(2021, int(tg["season"].max())))   # every graded season on disk
     d = d[d["week"] >= min_week]
     pts = ["pass_trench", "run_trench", "trench", "ol_diff", "dl_diff"]
     raw = ["prs_diff", "ybc_diff", "sackline_diff"]
@@ -400,6 +406,11 @@ def backtest(tg: pd.DataFrame | None = None, min_week: int = 4):
     print("units: *_trench / *_diff are points per game (home - away)")
     report(d, pts + raw, "cover")
     report(d, pts + raw, "margin")
+    cur = d[d["season"] == d["season"].max()]
+    if len(cur) >= 40 and cur["season"].iloc[0] > 2025:          # the running season on its own
+        print(f"\n--- {int(cur['season'].iloc[0])} only (n={len(cur)}) ---")
+        report(cur, pts + raw, "cover")
+        report(cur, pts + raw, "margin")
     dr = d[d["rapm_trench"].notna()]
     if len(dr):
         print(f"\nlineup plus-minus (participation), {int(dr.season.min())}-{int(dr.season.max())}, EPA/play (home - away)")
