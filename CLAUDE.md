@@ -42,7 +42,14 @@ fetch_data.py ──▶ data/raw/*.parquet ──▶ engine/ build steps ──�
    in `dashboard/server.py`: the Trenches card on Team profile and Matchup, and the Pass
    pro / Run block / Pass rush / Run stop columns of League Stats (rolling = shrunk toward
    last season by g/(g+4) like every other column); `ml.refresh.rebuild_light` re-runs
-   `ml.line.update_season` for the current season each week.
+   `ml.line.update_season` for the current season each week. `tps_table` on the same card
+   (and the League Stats "Pass set" column) is PFF's TRUE PASS SET pass-block grade of the
+   linemen who actually play, snap-weighted per T/G/C, ½ T + ⅓ G + ⅙ C — Ben Baldwin's
+   table, reproduced cell for cell from `pff_season_pass_blocking.parquet` (2026-11-05).
+   NOTE the roster-talent OL unit (`ml/squad._PFF_UNIT_AGG["ol"]`) is still the top-5
+   linemen on the roster by overall grade, IR'd players included; snap-weighting it was
+   quantified (scratchpad `ol_snapw.py`: ±1.5 rating pts, DEN 1st → 2nd, CAR 17th → 24th)
+   but not adopted — one prior PFF season on disk, so no backtest; owner's call.
 2. **Build engine** (in order; orchestrated by `run_engine.py`):
    - `engine/composite.py` → `composite_scores.parquet` — 0-100 player scores per (season, week)
    - `engine/styles.py` → `team_styles.parquet` — team offensive/defensive style profiles from PBP

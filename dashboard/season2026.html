@@ -1290,12 +1290,15 @@ async function viewTeam(team){
       const ech=E?`<div class="chips" style="margin-top:10px"><span class="chip lbl">ESPN win rates · through week ${E.through_week}</span><span class="chip" title="pass block win rate: blocks held 2.5 s (ESPN Analytics, tracking data)">Pass block ${pcf(E.pbwr)}</span><span class="chip" title="run block win rate">Run block ${pcf(E.rbwr)}</span><span class="chip" title="pass rush win rate: blocks beaten within 2.5 s">Pass rush ${pcf(E.prwr)}</span><span class="chip" title="run stop win rate">Run stop ${pcf(E.rswr)}</span></div>`:'';
       const C=L.composite, compCell=(c,lbl)=>c&&c.score!=null?`<div><div class="k">${lbl}</div><div class="v">${c.score}<small> /100</small></div><div class="k">#${c.rank} of 32 · PFF ${c.pff} · ESPN ${c.espn} · pressure ${c.prs}</div></div>`:'';
       const comps=C&&(C.pp||C.pr)?`<div class="bxs" style="margin-top:10px">Composites <span style="font-weight:400;color:var(--muted)">· 0–100 · through week ${C.through_week}</span></div><div class="mnum">${compCell(C.pp,'Pass protection')}${compCell(C.pr,'Pass rush')}</div>`:'';
+      const P=L.tps, tcell=(x,lbl,w)=>x&&x.v!=null?`<div><div class="k">${lbl} <small>${w}</small></div><div class="v">${x.v}</div><div class="k">${x.rank?'#'+x.rank+' of 32':''}</div></div>`:'';
+      const tps=P&&P.avg&&P.avg.v!=null?`<div class="bxs" style="margin-top:10px">True pass set grade <span style="font-weight:400;color:var(--muted)">· PFF · the linemen who play, weighted by snaps · pass protection only${P.through_week?' · through week '+P.through_week:''}</span></div><div class="mnum">${tcell(P.T,'Tackles','½')}${tcell(P.G,'Guards','⅓')}${tcell(P.C,'Centre','⅙')}${tcell(P.avg,'Overall','')}</div>`:'';
       return `<div class="card"><h2>Trenches <span>line play in points per game vs a league-average unit · ${L.season}${L.games?' · '+L.games+' games':''}</span></h2>
         <div class="bxs">Offensive line</div><div class="mnum">${cell(L.pass_pro,'Pressure allowed')}${cell(L.run_block,'Run blocking')}${cell(L.ol,'OL total')}</div>
         <div class="bxs" style="margin-top:10px">Defensive front</div><div class="mnum">${cell(L.pass_rush,'Pressure made')}${cell(L.run_stop,'Run stop')}${cell(L.dl,'DL total')}</div>
         ${comps}
+        ${tps}
         ${ech}
-        <div class="mnote">Pressure allowed / made: pressure rate (PFR) × 0.68 EPA per pressure — an outcome the quarterback shares (time to throw, scrambling), not a pure line grade. Run blocking / run stop: yards before contact per carry (PFR) × 0.15 EPA per yard. Points are this season shrunk toward last by games played, like every League Stats column. Composites are the line grades: PFF team grade 50%, ESPN win rate 30%, pressure 20%, each rescaled 0 (worst team) to 100 (best), season to date — Ben Baldwin's construction, minus his SIS leg, which is a paid feed. All of it is a rating, not a score term: backtested 2021–25 the trench edge predicts margins but is fully priced by the closing line and adds nothing to the model's own prediction, so it does not move the picks.</div></div>`; })()}
+        <div class="mnote">Pressure allowed / made: pressure rate (PFR) × 0.68 EPA per pressure — an outcome the quarterback shares (time to throw, scrambling), not a pure line grade. Run blocking / run stop: yards before contact per carry (PFR) × 0.15 EPA per yard. Points are this season shrunk toward last by games played, like every League Stats column. Composites are the line grades: PFF team grade 50%, ESPN win rate 30%, pressure 20%, each rescaled 0 (worst team) to 100 (best), season to date — Ben Baldwin's construction, minus his SIS leg, which is a paid feed. True pass set grade: each lineman's PFF true-pass-set pass-block grade weighted by his true-pass-set snaps, per position, overall ½ tackles + ⅓ guards + ⅙ centre (Baldwin's table; this season only, no run blocking). All of it is a rating, not a score term: backtested 2021–25 the trench edge predicts margins but is fully priced by the closing line and adds nothing to the model's own prediction, so it does not move the picks.</div></div>`; })()}
 
     <div class="card"><h2>Depth chart <span>2026 roster · 0–100 player ratings</span></h2>
       <div class="depth">${d.groups.map(g=>`
@@ -1856,6 +1859,12 @@ function mTrench(r){
   const comps=(HC.pp||AC.pp)?`<table class="pctl" style="margin-top:8px"><thead><tr><th>Composites · 0–100${HC.through_week?' · through week '+HC.through_week:''}</th><th>${r.home}</th><th>${r.away}</th></tr></thead><tbody>
       <tr><td>Pass protection (PFF 50 · ESPN 30 · pressure 20)</td><td>${cs(HC.pp)}</td><td>${cs(AC.pp)}</td></tr>
       <tr><td>Pass rush (PFF 50 · ESPN 30 · pressure 20)</td><td>${cs(HC.pr)}</td><td>${cs(AC.pr)}</td></tr></tbody></table>`:'';
+  const HP=H.tps||{}, AP=A.tps||{}, tv=x=>x&&x.v!=null?`${x.v} <small style="color:var(--muted)">#${x.rank}</small>`:'—';
+  const tps=(HP.avg||AP.avg)?`<table class="pctl" style="margin-top:8px"><thead><tr><th>True pass set grade · PFF, snap-weighted${HP.through_week?' · through week '+HP.through_week:''}</th><th>${r.home}</th><th>${r.away}</th></tr></thead><tbody>
+      <tr><td>Overall (½ T · ⅓ G · ⅙ C)</td><td style="font-weight:600">${tv(HP.avg)}</td><td style="font-weight:600">${tv(AP.avg)}</td></tr>
+      <tr><td>Tackles</td><td>${tv(HP.T)}</td><td>${tv(AP.T)}</td></tr>
+      <tr><td>Guards</td><td>${tv(HP.G)}</td><td>${tv(AP.G)}</td></tr>
+      <tr><td>Centre</td><td>${tv(HP.C)}</td><td>${tv(AP.C)}</td></tr></tbody></table>`:'';
   return `<div class="card"><h2>Trenches <span>line play in points per game vs the league · ${H.season} · rating only</span></h2>
     <table class="pctl" style="margin-top:0"><thead><tr><th>Matchup</th><th>Offensive line</th><th>Defensive front</th><th>Edge</th></tr></thead><tbody>
       ${row(`${r.home} passing · ${r.home} pressure allowed vs ${r.away} pressure made`,r.home,H.pass_pro,r.away,A.pass_rush)}
@@ -1865,7 +1874,8 @@ function mTrench(r){
     </tbody></table>
     ${edge!=null?`<div class="mnum" style="margin-top:8px"><div><div class="k">Trench edge, all four</div><div class="v">${edge>=0?r.home:r.away} +${Math.abs(edge).toFixed(1)}<small> pts/g</small></div></div></div>`:''}
     ${comps}
-    <div class="mnote">Each unit is points per game vs a league-average unit (pressure rate × 0.68 EPA per pressure — an outcome the quarterback shares, not a pure line grade; yards before contact × 0.15 EPA per yard; PFR, this season shrunk toward last). Edge = the line's rating minus the front's. Composites are the line grades themselves: PFF team grade, ESPN win rate and the pressure leg, each rescaled 0 (worst team) to 100 (best), season to date. Backtested 2021–25: the trench edge predicts margins (t≈+7) but is priced by the closing line (t≈+1.4) and adds nothing to this model's own prediction — so it is NOT in the score above.</div></div>`;
+    ${tps}
+    <div class="mnote">Each unit is points per game vs a league-average unit (pressure rate × 0.68 EPA per pressure — an outcome the quarterback shares, not a pure line grade; yards before contact × 0.15 EPA per yard; PFR, this season shrunk toward last). Edge = the line's rating minus the front's. Composites are the line grades themselves: PFF team grade, ESPN win rate and the pressure leg, each rescaled 0 (worst team) to 100 (best), season to date. True pass set grade: each lineman's PFF true-pass-set pass-block grade weighted by his snaps — the men who play, pass protection only, this season. Backtested 2021–25: the trench edge predicts margins (t≈+7) but is priced by the closing line (t≈+1.4) and adds nothing to this model's own prediction — so it is NOT in the score above.</div></div>`;
 }
 // 07 margin distribution: the model's margin as a bell curve with the Vegas line on it, so the
 // cover zone and the key numbers are visible instead of listed

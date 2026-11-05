@@ -267,6 +267,47 @@ def line_table(season: int, blend: bool = True) -> pd.DataFrame:
     if len(comp):
         out["line_pp_comp"] = comp["pp_score"].reindex(out.index)
         out["line_pr_comp"] = comp["pr_score"].reindex(out.index)
+    tps = tps_table(season)                            # PFF true-pass-set grade (season-to-date)
+    if len(tps):
+        out["line_tps"] = tps["avg"].reindex(out.index)
+    _LINE_CACHE[key] = out
+    return out
+
+
+TPS_W = {"T": 0.5, "G": 1 / 3, "C": 1 / 6}
+
+
+def tps_table(season: int) -> pd.DataFrame:
+    """PFF TRUE PASS SET pass-block grade per team, by position: each lineman's true-pass-set
+    grade weighted by his true-pass-set snaps (so the men who play are the unit, not the best
+    five on the roster), averaged per T / G / C, overall = ½ T + ⅓ G + ⅙ C. Ben Baldwin's
+    "True Pass Set Grade" table — measured 2026 wk8 our pull reproduces his every cell. Pass
+    protection only (no run blocking), this season only (no prior-season blend: the snap
+    counts are season tables). Rating / display only, like everything on the Trenches card.
+    Columns T, G, C, avg + *_rank, through_week; empty without the licensed PFF pull."""
+    key = ("tps", season)
+    if key in _LINE_CACHE:
+        return _LINE_CACHE[key]
+    out = pd.DataFrame()
+    try:
+        p = PROC / "pff_season_pass_blocking.parquet"
+        if p.exists():
+            pb = pd.read_parquet(p)
+            if "season" in pb.columns:
+                pb = pb[pb["season"] == season]
+            pb = pb[pb["position"].isin(list(TPS_W))].copy()
+            pb["w"] = pd.to_numeric(pb["true_pass_set_snap_counts_pass_block"], errors="coerce").fillna(0.0)
+            pb["gw"] = pd.to_numeric(pb["true_pass_set_grades_pass_block"], errors="coerce") * pb["w"]
+            g = pb.groupby(["team", "position"]).agg(gw=("gw", "sum"), w=("w", "sum"))
+            t = (g["gw"] / g["w"].replace(0, np.nan)).unstack("position").reindex(columns=list(TPS_W))
+            if len(t) >= 24:
+                t["avg"] = sum(TPS_W[c] * t[c] for c in TPS_W)
+                for c in list(TPS_W) + ["avg"]:
+                    t[c + "_rank"] = t[c].rank(ascending=False, method="min")
+                t["through_week"] = int(pb["through_week"].max()) if "through_week" in pb.columns else None
+                out = t
+    except Exception as e:
+        print(f"[line] tps table failed {season}: {e}", flush=True)
     _LINE_CACHE[key] = out
     return out
 
@@ -345,6 +386,13 @@ def _line_profile(team: str, season: int) -> dict | None:
                     **{k: round(float(r[f"{side}_{k}"])) for k in ("pff", "espn", "prs")}}
         out["composite"] = {"through_week": int(r["through_week"]), "pp": leg("pp"), "pr": leg("pr"),
                             "weights": COMP_W}
+    tps = tps_table(season)
+    if len(tps) and team in tps.index:
+        r = tps.loc[team]
+        out["tps"] = {"through_week": int(r["through_week"]) if pd.notna(r["through_week"]) else None,
+                      **{c: {"v": round(float(r[c])) if pd.notna(r[c]) else None,
+                             "rank": int(r[c + "_rank"]) if pd.notna(r[c + "_rank"]) else None}
+                         for c in list(TPS_W) + ["avg"]}}
     try:
         e = pd.read_parquet(Path(__file__).parent.parent / "data" / "raw" / "espn_winrates.parquet")
         e = e[e["season"] == season]
@@ -381,6 +429,8 @@ _OFF_COLS = [
      "tip": "Pressure allowed, in points per game vs league average: pressure rate allowed (PFR) × 0.68 EPA per pressure. Positive = fewer pressures than average. An OUTCOME the quarterback shares (time to throw, scrambling), not a pure line grade — see the Pro comp column for that. Rating only; it does not move the picks."},
     {"key": "pp_comp", "label": "Pro comp", "src": "line_pp_comp", "better": "hi", "dec": 0, "pct": False,
      "tip": "Pass-protection composite, 0 (worst team) to 100 (best): PFF team pass-block grade 50%, ESPN pass block win rate 30%, pressure allowed 20%, each rescaled across the 32 teams (Ben Baldwin's construction; his SIS blown-block leg is a paid feed we do not have). Season to date."},
+    {"key": "tps", "label": "Pass set", "src": "line_tps", "better": "hi", "dec": 0, "pct": False,
+     "tip": "PFF true-pass-set pass-block grade of the linemen who actually play: each man's grade weighted by his true-pass-set snaps, averaged per position, overall = ½ tackles + ⅓ guards + ⅙ centre (Ben Baldwin's True Pass Set Grade table). Pass protection only, this season only. Rating only; it does not move the picks."},
     {"key": "run_block", "label": "Run block", "src": "line_run_block", "better": "hi", "dec": 1, "pct": False,
      "tip": "Run blocking in points per game vs a league-average line: yards before contact per carry (PFR) × 0.15 EPA per yard. Positive = the blockers add yards before the back is touched."},
     {"key": "pen",     "label": "Pen/G",      "src": "off_penalties_pg", "better": "lo", "dec": 1, "pct": False,
