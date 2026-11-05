@@ -1059,7 +1059,11 @@ def team_depth_chart(team: str) -> list:
             # rookie/depth player whose prior was the draft slot or the preseason: in-season
             # film outranks August (Fagnano, 58 off a preseason grade while his 46.9 on real
             # snaps was ignored, sat above Huntley's 42 on the Ravens' card).
-            if pff_pctl is not None and src in ("measured", "rookie", "proj"):
+            # "team" (a lineman with no individual history, rated from the unit grade) blends
+            # too: left out, every unknown backup on the best O-line read as an elite starter
+            # (Gargiulo, DEN LG3 on IR with zero 2026 snaps, 88 off the unit's 100 while PFF
+            # had him 59.7 — the injury model then charged Denver for losing him, 2026-11-05).
+            if pff_pctl is not None and src in ("measured", "rookie", "proj", "team"):
                 rt = int(round((1 - PFF_W) * rt + PFF_W * pff_pctl))
                 src = "measured"
             pre = None
