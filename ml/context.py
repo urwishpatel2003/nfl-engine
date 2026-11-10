@@ -52,7 +52,7 @@ INTL_VENUES = {
     "Melbourne Cricket Ground": (-37.8200, 144.9834),
 }
 
-# Visitor travel. The home-field constant (ml.squad.HFA = 2.0) is the FULL 2021-25 average
+# Visitor travel. The home-field constant (ml.squad.HFA; 2.0 then, 1.5 since 2026-11-10) was the FULL 2021-25 average
 # home margin, which already contains the average effect of the visitor's trip. From
 # 2026-08 to 2026-10-29 this module ALSO charged every domestic visitor
 # min(1.5, miles/2500*0.8 + tz_east*0.3) — mean 0.43 pts over 2021-25 (80% of games), so the

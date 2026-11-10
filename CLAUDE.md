@@ -178,6 +178,17 @@ standard error on BOTH blocks in two consecutive weekly runs. The job NEVER move
 hand when the card says so. Engine-level dials (QB-out penalty, PFF dial, roster prior) cannot
 be replayed over past seasons and stay on the manual 2026 replay harness.
 
+**Home field is 1.5** (`ml/squad.HFA`; `team_hfa` = that + a shrunken per-team deviation; the
+harness reads the same constant). It was 2.0 until 2026-11-10, when the owner trimmed it by hand
+after the week 1-9 review: the board's home margin sat +0.77 ± 0.27 above the line it was graded
+on (home-side picks 31-38, away 22-18), the closing line itself carries ~1.6-1.8 of home edge, and
+on the harness 1.5 is free on 2021-25 (+0.003 ± 0.013 vs 2.0) and better on 2026. ZERO was tested
+and rejected: worse on 2021-25 (+0.10 ± 0.05), and a weak first-half home edge does not persist
+into weeks 10-18 (corr −0.07, 1999-2025). The same review found NO scale problem: the board's
+margins are as dispersed as the line's (sd ratio 0.97; `margin_calibration()` matches them by
+construction), actual-on-ours slope 1.12 ± 0.24, and stretching or shrinking the gap only raises
+MAE — the underdog tilt (56% of picks) is disagreement with the line (corr 0.85), not compression.
+
 Two more dials are measured on the FROZEN LEDGER (since 2026-11-05 every pre-kickoff ledger row
 carries the prediction's `components` as JSON + the calibration factor `cal`, written by
 `_predict_scheduled` → `ml.ledger.record`): `TALENT_W` (0.55 roster-talent vs 0.45 units in

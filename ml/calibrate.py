@@ -14,7 +14,7 @@ Dials measured here (the ones a walk-forward over past seasons can price):
            Harness: the one that set it (ml/current docstring): blend season-to-date point
            differential with the prior season's, predict the next game's margin, MAE.
   HFA      the flat home-field points in that same harness (the engine's per-team
-           team_hfa averages ~2; this is the league constant the blend harness assumes).
+           team_hfa averages ml.squad.HFA; this is the league constant the blend harness assumes).
 The engine-level dials (QB-out penalty scale, PFF dial, roster-talent prior) cannot be
 replayed over 2021-25 — no PFF history, no injury replay — so they stay on the manual 2026
 replay harness (scratchpad wf_qb.py, see memory) and are not in this job.
@@ -60,7 +60,8 @@ OUT = PROC / "calibration.parquet"
 HIST_FROM = 2021            # first season of the historical block (prior season 2020 exists)
 K_GRID = [1, 2, 3, 4, 5, 6, 8, 10, 15]
 HFA_GRID = [0.0, 1.0, 1.5, 2.0, 2.5, 3.0]
-HFA_CURRENT = 2.0           # league-average of ml/squad.team_hfa (the harness's flat constant)
+from ml.squad import HFA as HFA_CURRENT     # the engine's league constant (team_hfa = this + a shrunken
+                                            # per-team deviation); 2.0 → 1.5 by the owner on 2026-11-10
 STREAK_TO_ADOPT = 2         # consecutive weekly runs the rule must clear before it would adopt
 
 # ── ledger dials (one block: this season's frozen record) ─────────────
@@ -318,7 +319,9 @@ def verdicts(latest: pd.DataFrame | None = None) -> list:
         if pick is not None:                               # consecutive runs (newest first) that cleared this candidate
             for r in reversed(runs):
                 row = hist[(hist["run_at"] == r) & (hist["dial"] == dial) & (hist["candidate"] == pick["candidate"])]
-                if len(row) and bool(row["clears"].iloc[0]):
+                # a run made under a DIFFERENT setting compared against another base: it cannot
+                # count toward the streak of a candidate measured against today's setting
+                if len(row) and bool(row["clears"].iloc[0]) and float(row["current"].iloc[0]) == float(curr["current"]):
                     streak += 1
                 else:
                     break

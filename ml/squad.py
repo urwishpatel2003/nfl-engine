@@ -744,11 +744,18 @@ def squad_ratings(breakdown: bool = False) -> pd.DataFrame:
     return (out if breakdown else out[["rank", "team", "rating"]]), g
 
 
-HFA = 2.0            # league home-field points — VALIDATED: actual home margin +2.06 (2021-25),
-                     # +2.21 (2023-25), so 2.0 is within noise of measured reality.
+HFA = 1.5            # league home-field points. 2.0 until 2026-11-10 (the actual home margin was
+                     # +2.06 over 2021-25). Trimmed by the owner after the week 1-9 review of 2026:
+                     # the board's home margin sat +0.77 ± 0.27 above the line it was graded on (119
+                     # pre-kickoff games; home-side picks 31-38, away 22-18), and the closing line
+                     # itself has carried only +1.63 of home edge over 2021-25 (+1.78 in 2026). On
+                     # the walk-forward harness (ml/calibrate) 1.5 is free on 2021-25 (MAE +0.003 ±
+                     # 0.013 vs 2.0) and better on 2026 wk1-9 (-0.089 ± 0.042). NOT zero: 0 is worse
+                     # on 2021-25 (+0.104 ± 0.053, 2.2 pts of bias), and a weak first-half home edge
+                     # does not carry into weeks 10-18 (corr -0.07 over 1999-2025).
 # Per-team HFA is a weak-but-real trait: team HFA estimates correlate r=0.367 between the
 # 2015-19 and 2020-25 eras (t≈2.1, n=31) — unlike penalties/H2H, which tested as pure noise.
-# So each team's home edge = league 2.0 + a SHRUNKEN deviation (shrink ≈ the era-stability r),
+# So each team's home edge = the league constant + a SHRUNKEN deviation (shrink ≈ the era-stability r),
 # clipped to ±0.8. Denver's altitude edge survives both eras (+2.4/+3.0 raw).
 HFA_SHRINK = 0.35
 _HFA_CACHE = None

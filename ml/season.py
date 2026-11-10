@@ -60,7 +60,7 @@ def _win_prob_fn():
         base = 0.5 * u.loc[off, "pf"] + 0.5 * u.loc[deff, "pa"]
         nudge = 0.8 * ((u.loc[off, "z_off_pass"] + u.loc[deff, "z_def_pass"]) +
                        0.6 * (u.loc[off, "z_off_rush"] + u.loc[deff, "z_def_rush"]))
-        return float(base + nudge + u.loc[off, "st"] + 0.4 * u.loc[off, "z_coaching"] + sign * 1.0)
+        return float(base + nudge + u.loc[off, "st"] + 0.4 * u.loc[off, "z_coaching"] + sign * HFA / 2)   # as _raw_project: half each side
 
     def wp(home, away):
         if home not in r.index or away not in r.index:
