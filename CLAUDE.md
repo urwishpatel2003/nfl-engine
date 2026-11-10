@@ -172,7 +172,7 @@ first two games the flat 7 charged 1.8 pts where the closing line charged 2.6-2.
 carry the backup by then), so the late rate was NOT raised. 10/7 vs flat 7: MAE vs the line 3.261
 → 3.237, bias vs the result +0.34 → +0.04.
 
-## PFF week-to-week movement (display only)
+## PFF week-to-week movement (a margin term since 2026-11-10)
 
 `pff_trend.py` turns the dated snapshots in `data/processed/pff_history/` (team grades, roster
 grades and, since the week 9 pull of 2026, the nine unit reports — copy `pff_season_*.parquet`
@@ -182,14 +182,35 @@ pull, the stretch in between recovered from two season grades and the playing ti
 (an approximation — team season grades are not a plain mean of game grades, so the recovered
 number ranks movers and is never shown as a team grade), and a swing measure across snapshots.
 Shown as the "Week-to-week movement" card on PFF vs Model (`payload["trend"]` in
-`api_pff_compare`). NOT a model input. `python pff_trend.py --test` regresses next week's
-actual-minus-closing-line on the trend difference for every snapshot pair on disk: first run
-(2026-11-10, 25 games of weeks 8-9) slope +0.142 ± 0.092 pts per grade point (t +1.5), 17-8
-backing the better trend — suggestive, two weeks, proves nothing. The results-based version
-(last three games vs season) added nothing over 2021-25 (t +0.9). Re-run `--test` at every pull
-and wire nothing until it holds over a real sample.
+`api_pff_compare`). `python pff_trend.py --test` regresses next week's actual-minus-closing-line
+on the trend difference for every snapshot pair on disk: first run (2026-11-10, 25 games of weeks
+8-9) slope +0.142 ± 0.092 pts per grade point (t +1.5), 17-8 backing the better trend. The
+results-based version (last three games vs season) added nothing over 2021-25 (t +0.9).
+
+**It is WIRED IN, on the owner's call** (2026-11-10: "i want to wire it in ... make the wired in
+numbers stand out"), not on established evidence. `ml/trend.py`: pts = clip(`TREND_PTS` 0.07 ×
+(home trend − away trend), ±`TREND_CAP` 1.5), overall-grade trend, added in `_predict_scheduled`
+as the component `trend` (carried whole, split across the two scores so the total is untouched),
+ONLY in the week right after the snapshot (a skipped pull switches it off) and 0 for a team with
+no game in the stretch. 0.07 is half the measured slope on purpose. Week 10 of 2026: it moved 13
+of 14 games, mean 0.9 pts, capped on 4, flipped 3 small-edge picks. It must stay VISIBLE: gold
+📈 row on every slate card it touches (with "changed the pick" / "made it a play"), gold bar +
+note in the Matchup breakdown ("without the trend the margin would be …"), gold marker in the
+top-5 strip, a "Model pts" column on the PFF page. The standing check is on Model record
+(`ledger_stats()["trend"]`): the frozen board re-graded with and without the component every
+week. If that does not favour it over a real sample, set `TREND_PTS = 0.0`. The weekly pull now
+ends with `python pff_trend.py` before `railway up`, or the term is silent that week.
 
 ## Calibration (report only)
+
+**The results blend is two-part since 2026-11-10** (`ml/current.k_games()`): `K_GAMES` 4 for the
+games of weeks 1-9, `K_GAMES_LATE` 3 from week 10 (this season's weight after nine games 75%, not
+69%). Owner's call ("we are at halfway in the season... increase the weightage of teams doing well
+this season and recently"), sized by the harness: weeks 10-18 of 2021-25, K 3 vs 4 is −0.019 ±
+0.017, K 2 −0.015 ± 0.037, K 6 +0.070 ± 0.029; in weeks 1-9 K 3 costs +0.114 ± 0.027, hence a
+late rule and not a new constant. A per-game recency decay (0.95) measured −0.033 ± 0.028, carried
+by 2025 alone, and was not added — the PFF trend term is the recency lever. The card measures
+each K on its own weeks (`K_GAMES`, `K_GAMES_LATE`) and home field against the rule as it runs.
 
 `ml/calibrate.py` re-measures the blend dials every week inside the refresh (`rebuild_light`)
 and on first open of `/api/calibration`: the results-blend K (`ml/current.K_GAMES`, w = g/(g+K))

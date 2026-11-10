@@ -33,14 +33,15 @@ quote. Columns:
     tag        up / down (trend beyond +-1 sd of the league's trends), swing (top-quartile swing
                without a trend), steady
 
-NOT A MODEL INPUT. The roster-talent units read the season-to-date grades blended toward last
-season by g/(g+4) (ml/squad._pff_table); nothing here changes a prediction. `--test` measures
-whether the trend carries information about the next week beyond the closing line, on every
-snapshot pair on disk — two weeks of games when it was written (2026-11-10), so it reports a
-slope and its standard error and proves nothing yet. The results-based version of the same idea
-(last three games vs the season mean) was tested on 2021-25 and added nothing (t = +0.9, see
-CLAUDE.md / memory "momentum-recent-form-tested"); re-run --test as the snapshots accumulate
-before wiring any of it into ml/.
+A MODEL INPUT SINCE 2026-11-10 (owner's call): ml/trend.py turns the OVERALL-grade `trend` of
+the two teams into a capped margin term for the week right after the snapshot — so this script
+must run at every weekly pull, after the unit reports are copied into pff_history/, or the term
+is silent that week. The season-to-date grades still feed the roster-talent units separately
+(ml/squad._pff_table). `--test` measures whether the trend carries information about the next
+week beyond the closing line on every snapshot pair on disk — 25 games when the term was wired
+(slope +0.142 +/- 0.092 pts per grade point, t +1.5); the results-based version of the idea
+(last three games vs the season mean) added nothing over 2021-25 (t +0.9). Re-run --test at
+every pull and read it next to the with/without check on the Model record page.
 """
 
 import argparse

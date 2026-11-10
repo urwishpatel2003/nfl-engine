@@ -1007,7 +1007,7 @@ async function viewEpaMap(){
   app().innerHTML = `
     <div class="note"><b>Unit EPA Map</b> — opponent-adjusted EPA/play split into pass vs rush for each side of the ball.
       ${inProg?(EPA_SRC==='raw'?`<b>Season to date:</b> only ${es.season} games, no shrinkage — the opponent adjustment has one game of schedule to work with, so read it as "what happened", not "how good they are".`
-                              :`<b>Rolling:</b> ${es.season} results are shrunk toward ${es.prior} by games played (w = g/(g+4) — week 1 counts 20%, week 4 50%, week 12 75%; last season is worth about four games of evidence, measured on 2021-25), so one game moves a team but does not define it. Switch to <b>Season to date</b> for the unshrunk numbers.`):''}
+                              :`<b>Rolling:</b> ${es.season} results are shrunk toward ${es.prior} by games played (w = g/(g+4) through week 9, g/(g+3) from week 10 — week 1 counts 20%, week 4 50%, week 10 75%; last season is worth about four games of evidence, measured on 2021-25), so one game moves a team but does not define it. Switch to <b>Season to date</b> for the unshrunk numbers.`):''}
       Up-and-right = strong in both phases. Toggle Offense / Defense. The second map below puts the whole team on one chart: offense EPA/play across, defense EPA/play saved up, every play counted.</div>
     <div class="pad"><div class="card">
       <h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -1047,7 +1047,7 @@ async function viewLeagueStats(){
   app().innerHTML = `
     <div class="note"><b>League Stat Leaderboard</b> — each team's on-field results, ranked #1–32 per metric.
       ${inProg?(STAT_MODE==='raw'?`<b>Season to date:</b> only ${statSeason} games, no shrinkage — after ${ss.weeks_played} week${ss.weeks_played>1?'s':''} a single game can put a team #1 or #32. The Rolling view is what the model uses.`
-                                 :`<b>Rolling:</b> ${statSeason} numbers are shrunk toward ${ss.prior} by games played (w = g/(g+4): week 1 = 20%, week 4 = 50%, week 12 = 75%) so a single game can't rank a team #1 or #32; the weight grows every week. Switch to <b>Season to date</b> for the unshrunk ${statSeason} numbers.`):''}
+                                 :`<b>Rolling:</b> ${statSeason} numbers are shrunk toward ${ss.prior} by games played (w = g/(g+4) through week 9, g/(g+3) from week 10: week 1 = 20%, week 4 = 50%, week 10 = 75%) so a single game can't rank a team #1 or #32; the weight grows every week. Switch to <b>Season to date</b> for the unshrunk ${statSeason} numbers.`):''}
       Flip between Offense and Defense; click any column to sort.</div>
     <div class="pad"><div class="card">
       <h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -1082,7 +1082,8 @@ function pffTrendCard(t){
       <td style="color:${col(r.delta)};font-weight:700">${r.tag==='bye'?'bye':sg(r.delta)}</td>
       ${t.cols.map(c=>`<td style="color:${col(r.cats[c.key])}">${r.tag==='bye'?'':sg(r.cats[c.key])}</td>`).join('')}
       <td style="color:var(--muted)">${r.swing==null?'–':r.swing.toFixed(1)}</td>
-      <td style="color:${tagc[r.tag]||'var(--muted)'};font-weight:700">${r.tag==='bye'?'':esc(r.tag)}</td></tr>`).join('');
+      <td style="color:${tagc[r.tag]||'var(--muted)'};font-weight:700">${r.tag==='bye'?'':esc(r.tag)}</td>
+      <td style="color:#fcd34d;font-weight:700">${r.model_pts==null?'':(r.model_pts>0?'+':'')+r.model_pts.toFixed(1)}</td></tr>`).join('');
   const prow=p=>`<div class="pl"><img src="${p.logo}" style="width:20px;height:20px;object-fit:contain" onerror="this.style.visibility='hidden'">
     <div class="pn">${esc(p.name)} <span style="color:var(--muted);font-size:10.5px">${p.team} · ${p.pos} · ${esc(p.role)}</span></div>
     <div style="font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap">
@@ -1092,12 +1093,14 @@ function pffTrendCard(t){
   return `<div class="pad"><div class="card">
       <h2>Week-to-week movement <span>PFF season grades, week ${t.prev_week} → week ${t.through_week} · snapshots kept for weeks ${t.weeks.join(', ')}</span></h2>
       <div class="lstat-wrap"><table class="lstat" style="min-width:860px">
-        <thead><tr><th class="tmh">Team</th><th>Overall</th><th>Δ week</th>${t.cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>Swing</th><th></th></tr></thead>
+        <thead><tr><th class="tmh">Team</th><th>Overall</th><th>Δ week</th>${t.cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>Swing</th><th></th><th style="color:#fcd34d" title="what this team's trend is worth in a week ${t.through_week+1} margin before the opponent's is taken off">📈 Model pts</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
       <div class="mnote">Δ = how far the season-to-date grade moved since the previous pull (one more game on top of the season, so a
         2-point move in the overall grade is a big game). Swing = how uneven the team's stretches have been across the snapshots.
-        up / down = a move beyond one standard deviation of the league's this week. <b>Display only</b>: the model reads the
-        season-to-date grades blended toward last season; whether the trend predicts the next week is measured every pull and is not yet established.</div>
+        up / down = a move beyond one standard deviation of the league's this week. <b style="color:#fcd34d">📈 Wired into the model since 2026-11-10:</b>
+        a week ${t.through_week+1} game moves by ${t.per_point} points per grade point of the two teams' trend gap (the gold column is each team's own share),
+        at most ${t.cap} points a game, and only in the week right after the snapshot. It shows in gold on every slate card and matchup breakdown it touches.
+        The evidence behind it is two weeks of games, so the Model record page re-grades the board with and without it every week.</div>
     </div></div>
     ${t.up?`<div class="pad"><div class="box" style="margin-top:0">
       <div class="card"><h2>Players trending up <span>newest stretch vs their season before it</span></h2>${t.up.map(prow).join('')}</div>
@@ -1829,18 +1832,22 @@ function mScore(r){
       <div class="h" style="width:${hp}%;background:${r.home_color};justify-content:flex-end;padding-right:10px">${hp}% ${r.home}</div></div></div>
     ${r.simulation?`<div class="mnote">Likely margin ${r.simulation.margin_p10} to ${r.simulation.margin_p90} (10th–90th percentile of comparable games) · likely total ${r.simulation.total_p10}–${r.simulation.total_p90}.</div>`:''}</div>`;
 }
-const M_COMP=[['roster','Roster talent','player-level ratings of the two current squads'],['base','Scoring baseline','points scored vs points allowed this season'],['pass','Passing matchup','pass offense vs pass defense (EPA, opponent-adjusted)'],['rush','Rushing matchup','rush offense vs run defense'],['hfa','Home field','team-specific home advantage'],['injuries','Injuries','ruled-out starters (QB dominates)'],['scheme','Scheme & coverage','play-caller matchup + man/zone clash'],['context','Travel · rest · weather','from the schedule row: neutral-site travel, rest differential, cold/wind'],['st','Special teams',''],['coaching','Coaching','']];
+const M_COMP=[['roster','Roster talent','player-level ratings of the two current squads'],['base','Scoring baseline','points scored vs points allowed this season'],['pass','Passing matchup','pass offense vs pass defense (EPA, opponent-adjusted)'],['rush','Rushing matchup','rush offense vs run defense'],['hfa','Home field','team-specific home advantage'],['injuries','Injuries','ruled-out starters (QB dominates)'],['scheme','Scheme & coverage','play-caller matchup + man/zone clash'],['context','Travel · rest · weather','from the schedule row: neutral-site travel, rest differential, cold/wind'],['trend','PFF trend','newest stretch of PFF grades against the season before it, home minus away — wired 2026-11-10'],['st','Special teams',''],['coaching','Coaching','']];
 function mMargin(r){
   const c=r.components; if(!c) return '';
   const rows=M_COMP.filter(([k])=>c[k]!=null).map(([k,l,tip])=>({k,l,tip,v:c[k]})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
   const mx=Math.max(...rows.map(x=>Math.abs(x.v)),1);
   const bar=x=>{ const w=Math.abs(x.v)/mx*50; const home=x.v>=0;
-    return `<div class="cbar" title="${esc(x.tip)}"><div class="lb">${x.l}</div><div class="trk"><i style="${home?'left:50%':'right:50%'};width:${Math.max(0.5,w)}%;background:${home?r.home_color:r.away_color}"></i></div><div class="v" style="color:${Math.abs(x.v)<0.05?'var(--muted)':'var(--txt)'}">${x.v>=0?'+':''}${x.v.toFixed(1)}</div></div>`; };
+    const tr=x.k==='trend'&&Math.abs(x.v)>=0.05;   // the trend term is drawn in gold so its share of the margin is unmistakable
+    return `<div class="cbar" title="${esc(x.tip)}" style="${tr?'background:#fcd34d14;border:1px solid #fcd34d66;border-radius:8px;padding:3px 6px;margin:3px -7px':''}"><div class="lb" style="${tr?'color:#fcd34d;font-weight:700':''}">${tr?'📈 ':''}${x.l}</div><div class="trk"><i style="${home?'left:50%':'right:50%'};width:${Math.max(0.5,w)}%;background:${tr?'#fcd34d':(home?r.home_color:r.away_color)}"></i></div><div class="v" style="color:${tr?'#fcd34d':(Math.abs(x.v)<0.05?'var(--muted)':'var(--txt)')};${tr?'font-weight:800':''}">${x.v>=0?'+':''}${x.v.toFixed(1)}</div></div>`; };
   const sum=rows.reduce((a,x)=>a+x.v,0), fav=sum>=0?r.home_name:r.away_name;
+  const T=r.trend, tsg=v=>v==null?'bye':(v>0?'+':'')+v.toFixed(1);
+  const trendNote=(T&&T.applies&&Math.abs(T.pts)>=0.05)?`<div class="note" style="margin:8px 0 0;border-color:#fcd34d66;background:#fcd34d0f"><b style="color:#fcd34d">📈 PFF trend moved this game ${Math.abs(T.pts).toFixed(1)} toward ${esc(T.pts>0?r.home_name:r.away_name)}${T.capped?' (capped)':''}.</b> Week ${T.through_week} grades against each team's season before it: ${esc(r.home)} ${tsg(T.home)}, ${esc(r.away)} ${tsg(T.away)} grade points. Without the trend the margin would be <b>${(()=>{const m=sum-T.pts; return `${esc(m>=0?r.home:r.away)} by ${Math.abs(m).toFixed(1)}`;})()}</b>. ${T.per_point} pts per grade point of gap, at most ${T.cap}.</div>`:'';
   return `<div class="card"><h2>Where the margin comes from <span>each input's contribution to the projected margin, in points</span></h2>
     ${rows.map(bar).join('')}
     <div class="caxis"><span>← ${esc(r.away_name)}</span><span>${esc(r.home_name)} →</span></div>
-    <div class="mnote">Bars point toward the team each input favours and sum to <b>${Math.abs(sum).toFixed(1)} toward ${esc(fav)}</b>. Roster talent and the unit matchups are shrunk toward the market by the season's measured calibration (×${Number(r.calibration).toFixed(2)}); home field, injuries, scheme and the travel/rest/weather context are carried whole.${r.context&&r.context.listed_neutral?' Listed neutral site: no home field for either team.':''}</div></div>`;
+    ${trendNote}
+    <div class="mnote">Bars point toward the team each input favours and sum to <b>${Math.abs(sum).toFixed(1)} toward ${esc(fav)}</b>. Roster talent and the unit matchups are shrunk toward the market by the season's measured calibration (×${Number(r.calibration).toFixed(2)}); home field, injuries, scheme, the travel/rest/weather context and the PFF trend are carried whole.${r.context&&r.context.listed_neutral?' Listed neutral site: no home field for either team.':''}</div></div>`;
 }
 function mQBs(r){
   const q=r.qbs; if(!q) return '';
@@ -2666,6 +2673,7 @@ function schCard(g){
     <div class="gc-row"><span>Total${g.vegas_total!=null&&!g.total_pick?' <span style="color:var(--muted);font-size:9.5px" title="the model total is anchored to the market total — its own total carried no signal against the line (25-37 through week 4), so no totals pick is issued">· market-anchored, no pick</span>':' · model / Vegas'}</span><b>${pred?g.pred_total.toFixed(1):'—'}${g.vegas_total!=null&&!g.total_pick?'':` / ${g.vegas_total??'—'}`}</b></div>
     ${totalRow}
     ${injPts>0?`<div class="gc-row"><span>⚕ injury adjust</span><b>${[[g.home,g.inj_home],[g.away,g.inj_away]].filter(x=>x[1]&&x[1].pts>0).map(x=>`${x[0]} −${x[1].pts.toFixed(1)}`).join(' · ')} pts</b></div>`:''}
+    ${(g.trend&&Math.abs(g.trend.pts)>=0.05)?`<div class="gc-row" style="background:#fcd34d14;border:1px solid #fcd34d66;border-radius:6px;padding:2px 6px;margin:3px -6px" title="PFF week-to-week trend: week ${g.trend.through_week} grades against each team's season before it (${g.home} ${g.trend.home==null?'bye':g.trend.home}, ${g.away} ${g.trend.away==null?'bye':g.trend.away}). Wired into the margin 2026-11-10."><span style="color:#fcd34d;font-weight:700">📈 PFF trend${g.trend.flipped?' · <u>changed the pick</u>':g.trend.made_play?' · made it a play':g.trend.unmade_play?' · took it off the board':''}</span><b style="color:#fcd34d">${g.trend.pts>0?g.home:g.away} +${Math.abs(g.trend.pts).toFixed(1)}${g.trend.capped?' cap':''}</b></div>`:''}
     ${fin}
     ${g.context_notes&&g.context_notes.length?`<div class="gc-ctx">${g.neutral?'🌍':'✈️'} ${esc(g.context_notes.join(' · '))}</div>`:''}
     <div class="gc-row" style="margin-top:6px"><span>${esc(g.gameday||'')} ${esc(g.gametime||'')}</span><span>details ›</span></div>
@@ -2711,7 +2719,7 @@ async function viewSchedule(params){
         const ps = pn==null?g.ats_pick:Math.abs(pn)<0.05?`${g.ats_pick} PK`:`${g.ats_pick} ${pn>0?'+':''}${pn}`;
         const fill = g.pick_tier==='fill';
         return `<div class="tp" style="${fill?'border-style:dashed;opacity:.85':''}" onclick="go('#/matchup?home=${g.home}&away=${g.away}')" title="${fill?'filler: under the 2.5-pt edge floor, included so the board always carries five':'clears the 2.5-pt edge floor'}">
-        <span class="rk" style="${fill?'background:#475569':''}">${g.pick_rank}</span><b>${ps}</b>&nbsp;${g.away}@${g.home} · ${Math.round(g.cover_prob*100)}% cover · ${Math.abs(g.edge).toFixed(1)} pt edge${fill?' · <span style="color:var(--muted)">filler</span>':''}</div>`;}).join('')}</div>
+        <span class="rk" style="${fill?'background:#475569':''}">${g.pick_rank}</span><b>${ps}</b>&nbsp;${g.away}@${g.home} · ${Math.round(g.cover_prob*100)}% cover · ${Math.abs(g.edge).toFixed(1)} pt edge${fill?' · <span style="color:var(--muted)">filler</span>':''}${(g.trend&&Math.abs(g.trend.pts)>=0.05)?` · <span style="color:#fcd34d;font-weight:700" title="edge without the PFF trend: ${Math.abs(g.trend.edge_without).toFixed(1)}">📈 trend ${((g.trend.pts>0)===(g.ats_pick===g.home))?'+':'−'}${Math.abs(g.trend.pts).toFixed(1)}${g.trend.flipped?' · changed the pick':g.trend.made_play?' · made it a play':''}</span>`:''}</div>`;}).join('')}</div>
       <div style="color:var(--muted);font-size:11px;margin-top:8px">Two-stage: games where the model disagrees with the line by ≥2.5 points qualify first, ranked by key-number-aware cover probability. The board always carries five for the pick'em: when fewer than five clear the floor, the next-largest disagreements fill the remaining slots and are marked <b>filler</b> (dashed) — they are graded separately on the Model Record, because small disagreements have not paid (1–2.5 pt picks 3-10 through week 3). None of these are guaranteed winners; the model doesn't reliably beat NFL spreads out-of-sample.</div>
     </div>` : (priced.length ? `<div class="card" style="padding:14px"><h2 style="margin:0 0 6px">🔥 Top 5 picks <span>none this week</span></h2>
       <div class="note">No game disagrees with the line by 2.5+ points — the model and the market agree on this slate. Closest: ${near.map(g=>`${esc(g.ats_pick)} ${g.away}@${g.home} (${Math.abs(g.edge).toFixed(1)} pt)`).join(' · ')||'—'}.</div></div>` : '');
@@ -2754,24 +2762,25 @@ function fWL(t){ return !t||!t.n ? '—' : `${t.w}-${t.l}${t.p?'-'+t.p:''}`; }
 function calibrationCard(c){
   const ttl=`<h2>Calibration <span>blend dials re-measured every week · walk-forward 2021 → now · report only, nothing is changed automatically</span></h2>`;
   if(!c||!c.available) return `<div class="card">${ttl}<div class="note">No measurement run yet${c&&c.error?` (${esc(c.error)})`:' — the weekly refresh writes the first one'}.</div></div>`;
-  const f3=v=>v==null?'—':Number(v).toFixed(2), fd=(d,se)=>d==null||se==null?'—':`${d>=0?'+':''}${Number(d).toFixed(2)} <small style="color:var(--muted)">± ${Number(se).toFixed(2)}</small>`;
-  const names={K_GAMES:'K — games last season is worth (w = g/(g+K))',HFA:'Home field, flat points (blend harness)',
+  const f3=v=>(v==null||Number.isNaN(Number(v)))?'—':Number(v).toFixed(2), fd=(d,se)=>(d==null||se==null||Number.isNaN(Number(d)))?'—':`${d>=0?'+':''}${Number(d).toFixed(2)} <small style="color:var(--muted)">± ${Number(se).toFixed(2)}</small>`;
+  const names={K_GAMES:'K — games last season is worth (w = g/(g+K)) · weeks 1–9',K_GAMES_LATE:'K from week 10 on · measured on weeks 10–18 only',HFA:'Home field, flat points (blend harness)',
     TALENT_W:'Talent weight — roster-talent share of the raw margin (units = the rest) · frozen ledger',CAL_MARGIN:'Market calibration — shrink on everything but home field · frozen ledger'};
   const dialTable=(dial,rows)=>{ const so=rows.length&&rows[0].season_only; return `<div class="bxs" style="margin-top:10px">${esc(names[dial]||dial)}</div>
     <table class="pctl" style="margin-top:4px"><thead><tr><th>candidate</th>${so?'':`<th>MAE 2021–${c.season-1}</th>`}<th>MAE ${c.season}</th>${so?'':`<th>Δ vs current · 2021–${c.season-1}</th>`}<th>Δ vs current · ${c.season}</th></tr></thead><tbody>
     ${rows.map(r=>`<tr style="${r.is_current?'font-weight:700;':''}${r.clears?'color:var(--good);':''}"><td>${r.candidate}${r.is_current?' <small style="color:var(--muted);font-weight:400">current</small>':''}${r.clears?` <small>clears ${so?'the season block':'both blocks'}</small>`:''}</td>${so?'':`<td>${f3(r.mae_hist)}</td>`}<td>${f3(r.mae_cur)}</td>${so?'':`<td>${fd(r.diff_hist,r.se_hist)}</td>`}<td>${fd(r.diff_cur,r.se_cur)}</td></tr>`).join('')}</tbody></table>`; };
   const verd=(c.verdicts||[]).map(v=>`<div class="note" style="margin:6px 0${v.would_adopt?';border-color:var(--warn)':''}"><b>${esc(v.dial)}</b> — ${esc(v.text)}</div>`).join('');
-  const L=c.ledger||{}, hl=L.home_lean, lm=L.line_move, pct=(w,n)=>n?`${w}-${n-w} (${Math.round(100*w/n)}%)`:'—';
+  const L=c.ledger||{}, hl=L.home_lean, lm=L.line_move, tw=L.trend, pct=(w,n)=>n?`${w}-${n-w} (${Math.round(100*w/n)}%)`:'—';
   const ledger=`<div class="bxs" style="margin-top:12px">Frozen ledger <span style="font-weight:400;color:var(--muted)">· what was on the board before kickoff, graded</span></div>
     <div class="mnum">
       <div><div class="k">Rows with the prediction's pieces</div><div class="v">${L.n_components||0}<small> of ${c.ledger_min_n} needed</small></div><div class="k">${(L.n_components||0)>=c.ledger_min_n?'talent weight and calibration measured above':'collecting — the talent-weight and calibration dials report from here'}</div></div>
       ${hl?`<div><div class="k">Home lean</div><div class="v">${hl.mean>=0?'+':''}${hl.mean}<small> pts · ± ${hl.se}</small></div><div class="k">actual − predicted home margin, ${hl.n} games (positive = the board under-rates home teams)</div></div>`:''}
       ${lm?`<div><div class="k">Following the line move</div><div class="v">${pct(lm.follow_w,lm.n)}</div><div class="k">contest weeks: side the book moved toward after the Wednesday sheet (moves ≥ 0.5, avg ${lm.mean_abs_move}) · our pick with the move ${pct(lm.agree_w,lm.agree_n)}, against it ${pct(lm.against_w,lm.against_n)}</div></div>`:`<div><div class="k">Following the line move</div><div class="v">—</div><div class="k">needs contest-graded weeks with the live book stored at the lock (from 2026-11-05)</div></div>`}
+      <div style="border:1px solid #fcd34d66;background:#fcd34d0f;border-radius:8px;padding:6px 8px"><div class="k" style="color:#fcd34d;font-weight:700">📈 PFF trend term · with vs without</div>${tw?`<div class="v">${pct(tw.ats_with_w,tw.ats_with_n)}<small> with · ${pct(tw.ats_without_w,tw.ats_without_n)} without</small></div><div class="k">${tw.n} graded games it touched · error ${tw.mae_with} with, ${tw.mae_without} without (Δ ${tw.diff>0?'+':''}${tw.diff}${tw.se!=null?' ± '+tw.se:''}, negative = the trend helped) · picks it flipped ${tw.flips_n?pct(tw.flips_w,tw.flips_n):'none yet'}</div>`:`<div class="v">—</div><div class="k">wired 2026-11-10 on two weeks of evidence; the first graded games arrive with week 10</div>`}</div>
     </div>`;
   return `<div class="card">${ttl}
     <div class="msub" style="margin:0 0 6px">Run ${esc(String(c.run_at).slice(0,16).replace('T',' '))} UTC · ${c.season} through week ${c.through_week} · ${c.n_hist} games 2021–${c.season-1}, ${c.n_cur} this season · Vegas closing-line MAE ${f3(c.vegas_hist)} / ${f3(c.vegas_cur)} for scale</div>
     ${verd}
-    ${(()=>{ const D=c.dials||{}; const order=['K_GAMES','HFA','TALENT_W','CAL_MARGIN',...Object.keys(D).filter(k=>!['K_GAMES','HFA','TALENT_W','CAL_MARGIN'].includes(k))]; return order.filter(k=>D[k]).map(k=>dialTable(k,D[k])).join(''); })()}
+    ${(()=>{ const D=c.dials||{}; const order=['K_GAMES','K_GAMES_LATE','HFA','TALENT_W','CAL_MARGIN',...Object.keys(D).filter(k=>!['K_GAMES','K_GAMES_LATE','HFA','TALENT_W','CAL_MARGIN'].includes(k))]; return order.filter(k=>D[k]).map(k=>dialTable(k,D[k])).join(''); })()}
     ${ledger}
     <div class="mnote">Harness: the one that set K (ml/current) — blend each team's season-to-date point differential with last season's by w = g/(g+K), predict the next game's margin, walk-forward, prior weeks only. Δ is the paired per-game change in absolute error vs the current setting (negative = better) with its standard error. <b>Adoption rule:</b> a candidate would be adopted only if it beats the current setting by more than one standard error on <i>both</i> blocks in ${c.streak_to_adopt} consecutive weekly runs — one season is ~135 games (±0.3 pts of MAE noise), and K = 4–6 differ by 0.01 over five seasons. The talent weight and the market calibration are re-priced on the frozen ledger only (every pre-kickoff row since 2026-11-05 carries the prediction's pieces), so they have one block and need ${c.streak_ledger} consecutive runs. The job reports; it never moves a dial. The line move is a statistic, not a dial: in a contest the spread is fixed on Wednesday, and the direction the book has moved by the Saturday lock is the known predictor of a cover against that stale number.</div></div>`;
 }

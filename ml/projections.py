@@ -343,7 +343,8 @@ def _combined_box():
     played, w = g/(g+4) (the same rule ml/current.py uses for teams): a role changes with a
     new team or a new depth chart, and two starts already say more about a player's usage
     than last year's mop-up snaps. Returns (box, games_prior, games_cur)."""
-    from ml.current import state, K_GAMES
+    from ml.current import state, k_games
+    K_GAMES = k_games()                                  # 4, or 3 in the second half of the season
     st = state()
     cur, prior = st["season"], st["prior"] or (st["season"] - 1)
     b1, _, _ = _player_box(prior)

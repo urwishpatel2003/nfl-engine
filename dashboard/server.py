@@ -909,6 +909,7 @@ def api_pff_compare():
                     "grades_coverage_defense"]
             labels = {c: str(tt.loc[tt["cat"] == c, "label"].iloc[0]) for c in show if (tt["cat"] == c).any()}
             piv = tt.pivot(index="team", columns="cat", values="delta")
+            from ml.trend import TREND_PTS as _TREND_PTS, TREND_CAP as _TREND_CAP
             ov = tt[tt["cat"] == "grades_overall"].set_index("team")
             f1 = lambda v: None if pd.isna(v) else round(float(v), 1)
             trows = []
@@ -917,11 +918,13 @@ def api_pff_compare():
                 trows.append({"team": team, "name": m.get("team_name", team), "logo": m.get("team_logo_espn", ""),
                               "season": f1(r["season"]), "delta": f1(r["delta"]), "last": f1(r["last"]),
                               "swing": f1(r["swing"]), "tag": r["tag"],
+                              "model_pts": None if pd.isna(r["trend"]) else round(float(r["trend"]) * _TREND_PTS, 2),
                               "cats": {c: f1(piv.loc[team, c]) if c in piv.columns else None for c in labels}})
             trows.sort(key=lambda x: -(x["delta"] if x["delta"] is not None else 0.0))
             trend = {"through_week": int(tt["through_week"].iloc[0]), "prev_week": int(tt["prev_week"].iloc[0]),
                      "weeks": [int(w) for w in str(tt["stretches"].iloc[0]).split(",")],
-                     "cols": [{"key": c, "label": labels[c]} for c in labels], "teams": trows}
+                     "cols": [{"key": c, "label": labels[c]} for c in labels], "teams": trows,
+                     "per_point": _TREND_PTS, "cap": _TREND_CAP}
             if tp_path.exists():
                 tp = pd.read_parquet(tp_path)
                 # regular contributors only: several games of work behind the season grade, a
@@ -2015,6 +2018,13 @@ def _finalize_slate(base_games):
     scored = [g for g in games if g.get("pred_margin") is not None and g.get("vegas_spread") is not None]
     for g in scored:
         a = _ats_pick(g["pred_margin"], g["vegas_spread"])
+        tp = (g.get("trend") or {}).get("pts") or 0.0
+        if tp:                                           # the same game priced WITHOUT the trend term
+            b = _ats_pick(round(g["pred_margin"] - tp, 1), g["vegas_spread"])
+            g["trend"] = {**g["trend"], "edge_without": b["edge"],
+                          "flipped": b["side"] != a["side"],                      # it changed the side
+                          "made_play": abs(a["edge"]) >= 2.5 > abs(b["edge"]),    # it pushed a lean over the floor
+                          "unmade_play": abs(b["edge"]) >= 2.5 > abs(a["edge"])}
         g["edge"] = a["edge"]
         g["ats_pick"] = g["home"] if a["side"] == "home" else g["away"]
         g["cover_prob"] = a["cover_prob"]
@@ -2245,6 +2255,7 @@ def _slate_sig() -> str:
                                "weather_forecast.parquet")]       # kickoff forecasts enter the context deltas
     names += [PROC / n for n in ("team_styles.parquet", "pff_grades.parquet", "pff_grades_2025.parquet",
                                  "pff_scheme_receiving.parquet", "pff_scheme_defense.parquet",   # coverage clash inputs
+                                 "pff_trend_teams.parquet",                                      # the trend term (ml/trend.py)
                                  "composite_scores.parquet", "coaching_scores.parquet", "situational_stats.parquet")]
     # content digests, not mtimes: every deploy re-copies the curated files onto the volume
     # with fresh timestamps, which would invalidate the cache on each deploy for nothing
@@ -2356,8 +2367,13 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
     pred = _adjusted_prediction(home, away, neutral=neutral, unavail=unavail)
     if "error" in pred:
         return None, pred
-    hs = pred["pred_home_score"] + ctx["home_delta"]
-    as_ = pred["pred_away_score"] + ctx["away_delta"]
+    # PFF week-to-week trend (ml/trend.py): its own term, split evenly across the two scores so
+    # it moves the margin and never the total. Wired on the owner's call 2026-11-10; zero unless
+    # this is the week right after the latest PFF snapshot.
+    from ml.trend import game_trend
+    tr = game_trend(home, away, g.get("season"), g.get("week"))
+    hs = pred["pred_home_score"] + ctx["home_delta"] + tr["pts"] / 2
+    as_ = pred["pred_away_score"] + ctx["away_delta"] - tr["pts"] / 2
     margin = round(hs - as_, 1)
     # the context deltas (weather, travel, rest) may move the margin; the TOTAL
     # stays anchored to the market line (see ml.matchup_engine.project_game)
@@ -2372,13 +2388,16 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
         "home_win_prob": round(wp, 3),
         "inj_home": pred["injury_impact"][home], "inj_away": pred["injury_impact"][away],
         "context_delta": {"home": ctx["home_delta"], "away": ctx["away_delta"]},
+        "trend": tr if tr["applies"] else None,
     }
+    pred["trend"] = tr if tr["applies"] else None
     pred.update({"pred_home_score": hs, "pred_away_score": as_, "pred_margin": margin,
                  "pred_total": round(hs + as_, 1), "home_win_prob": round(wp, 3), "away_win_prob": round(1 - wp, 3)})
     pred["context"] = {"neutral": neutral, "listed_neutral": bool(ctx["neutral"]), "stadium": ctx["stadium"],
                        "notes": ctx["notes"], "home_delta": ctx["home_delta"], "away_delta": ctx["away_delta"]}
     if "components" in pred:                    # same home-positive convention; the pieces still sum
         pred["components"]["context"] = round(ctx["home_delta"] - ctx["away_delta"], 2)
+        pred["components"]["trend"] = round(tr["pts"], 2)
         # the pieces + the calibration factor ride into the ledger (ml/ledger COLS) so the
         # talent/units weight and the calibration can be re-measured on the frozen record
         fields["components"] = dict(pred["components"])
@@ -3544,6 +3563,7 @@ def clear_caches(scope: str = "full"):
                       ("ml.projections", "_USAGE_CACHE"), ("ml.projections", "_RESERVE_CACHE"),
                       ("ml.projections", "_REGULAR_CACHE"),   # regular starter moves with each week's starts
                       ("ml.availability", "_WEEK_CACHE"),       # pinned availability: the predicted week rolls
+                      ("ml.trend", "_CACHE"),                   # the PFF trend table arrives with a deploy / upload
                       ("ml.squad", "_COACH_CUR")]:          # in-season coaching score moves with games played
         try:
             import importlib

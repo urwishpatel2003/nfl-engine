@@ -5,7 +5,8 @@ One week of games is 1/17 of a season. Ranking, labelling or pricing 32 teams of
 game produces noise dressed as insight, but ignoring the games that HAVE been played is
 wrong too. This module defines the single blending rule every in-season view uses:
 
-    w = g / (g + K_GAMES)           g = games this team has played, K_GAMES = 4
+    w = g / (g + K)                 g = games this team has played; K = K_GAMES (4) through nine
+                                    weeks, K_GAMES_LATE (3) from week 10 on — see k_games()
     current = w * this_season + (1 - w) * last_season
 
     week 1 → 20% current · week 3 → 43% · week 4 → 50% · week 6 → 60% · week 12 → 75% · week 17 → 81%
@@ -44,6 +45,18 @@ RAW = Path(__file__).parent.parent / "data" / "raw"
 PROC = Path(__file__).parent.parent / "data" / "processed"
 
 K_GAMES = 4          # games at which season-to-date earns 50% weight vs last season (measured, see above)
+# SECOND HALF OF THE SEASON: the optimum K falls as last season goes stale (table above: weeks
+# 11-18 prefer K = 2-3). Re-measured 2026-11-10 on the same harness with home field 1.5, weeks
+# 10-18 of 2021-25 (678 games, scratchpad recency.py): K = 3 vs 4 is -0.019 +/- 0.017 MAE, K = 2
+# -0.015 +/- 0.037, K = 6 +0.070 +/- 0.029; in weeks 1-9 the same K = 3 COSTS +0.114 +/- 0.027,
+# so it is a late-season rule, not a new constant. By season the gain is small and uneven
+# (2021 +0.02, 2022 -0.03, 2023 0.00, 2024 +0.02, 2025 -0.10) — adopted on the owner's call
+# ("we are at halfway in the season... increase the weightage of teams doing well this season"),
+# as the mildest step the measurement does not oppose. After nine games this season's weight is
+# 75% instead of 69%. A per-game recency decay (0.95) measured -0.033 +/- 0.028 on the same block,
+# carried by 2025 alone, and was NOT added: the PFF trend term (ml/trend.py) is the recency lever.
+K_GAMES_LATE = 3
+LATE_FROM_WEEK = 10  # the first week PREDICTED with K_GAMES_LATE (i.e. once nine weeks are played)
 PLAYS_PER_GAME = 63  # EPA/play → points/game scale for the performance rating (≈ scrimmage plays)
 _CACHE: dict = {}
 
@@ -83,8 +96,16 @@ def state() -> dict:
     return _CACHE["state"]
 
 
+def k_games() -> int:
+    """The K in use right now: K_GAMES until nine weeks are played, K_GAMES_LATE from the week-10
+    prediction on (see the note at the constants). Every consumer of the rule calls this."""
+    st = state()
+    late = st.get("in_progress") and st.get("weeks_played", 0) >= LATE_FROM_WEEK - 1
+    return K_GAMES_LATE if late else K_GAMES
+
+
 def weight(g: float) -> float:
-    return float(g) / (float(g) + K_GAMES) if g and g > 0 else 0.0
+    return float(g) / (float(g) + k_games()) if g and g > 0 else 0.0
 
 
 def weights() -> pd.Series:

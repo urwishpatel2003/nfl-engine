@@ -9,6 +9,8 @@ below says what it WOULD do, and the owner decides (ml/current's docstring: "re-
 measurement before moving it again; do not set a fixed split").
 
 Dials measured here (the ones a walk-forward over past seasons can price):
+  K_GAMES_LATE  the same K for the games of week 10 on (ml/current.k_games), measured on those
+           weeks only; K_GAMES is measured on weeks 1-9 only since the rule became two-part.
   K_GAMES  how many games of evidence last season is worth — w = g/(g+K) is the rule every
            in-season view uses (power rankings, unit EPA, League Stats, matchup units).
            Harness: the one that set it (ml/current docstring): blend season-to-date point
@@ -71,7 +73,7 @@ CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # CAL_MARGIN's current value is re
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
 _UNIT_KEYS = ("base", "pass", "rush", "st", "coaching")
-_REST_KEYS = ("injuries", "scheme", "context")
+_REST_KEYS = ("injuries", "scheme", "context", "trend")   # carried whole; "trend" since 2026-11-10 (ml/trend.py)
 
 
 def _ledger_games() -> pd.DataFrame:
@@ -140,6 +142,28 @@ def ledger_stats() -> dict:
         res = f["actual"] - f["pred"]
         out["home_lean"] = {"n": int(len(f)), "mean": round(float(res.mean()), 2),
                             "se": round(float(res.std(ddof=1) / np.sqrt(len(f))), 2)}
+    # The PFF trend term (ml/trend.py, wired on the owner's call 2026-11-10 on two weeks of
+    # evidence): every row stores what it added, so the same board is graded with and without
+    # it — error, record against the line it was graded on, and the picks it flipped.
+    if "components" in g.columns:
+        comps = g["components"].map(lambda x: json.loads(x) if isinstance(x, str) else {})
+        tp = comps.map(lambda c: float(c.get("trend", 0.0) or 0.0))
+        w = g[(tp != 0) & g["pred"].notna()].copy()
+        if len(w):
+            w["without"] = w["pred"] - tp[w.index]
+            line = pd.to_numeric(w["vegas_spread"], errors="coerce")
+            res, sw, so = np.sign(w["actual"] - line), np.sign(w["pred"] - line), np.sign(w["without"] - line)
+            okw, oko = (res != 0) & (sw != 0) & line.notna(), (res != 0) & (so != 0) & line.notna()
+            flip = okw & oko & (sw != so)
+            dd = (w["pred"] - w["actual"]).abs() - (w["without"] - w["actual"]).abs()
+            out["trend"] = {"n": int(len(w)),
+                            "mae_with": round(float((w["pred"] - w["actual"]).abs().mean()), 2),
+                            "mae_without": round(float((w["without"] - w["actual"]).abs().mean()), 2),
+                            "diff": round(float(dd.mean()), 3),
+                            "se": round(float(dd.std(ddof=1) / np.sqrt(len(dd))), 3) if len(dd) > 1 else None,
+                            "ats_with_w": int((okw & (sw == res)).sum()), "ats_with_n": int(okw.sum()),
+                            "ats_without_w": int((oko & (so == res)).sum()), "ats_without_n": int(oko.sum()),
+                            "flips_n": int(flip.sum()), "flips_w": int((flip & (sw == res)).sum())}
     if "market_spread" in g.columns:
         m = g[g["market_spread"].notna() & g["vegas_spread"].notna() &
               ~g["line_source"].isin(["live", "nflverse"])].copy()
@@ -217,24 +241,32 @@ def _compare(d: pd.DataFrame, cand: str, base: str, mask: pd.Series) -> dict:
 
 def run(log=print, write: bool = True) -> pd.DataFrame:
     """Measure both dials, append this run to the log, print the table, return this run's rows."""
-    from ml.current import K_GAMES
+    from ml.current import K_GAMES, K_GAMES_LATE, LATE_FROM_WEEK
     s = _games()
     cur_season = int(s["season"].max())
     through = int(s.loc[s["season"] == cur_season, "week"].max())
     d = predictions(s, K_GRID, HFA_GRID)
+    # The rule in use is two-part since 2026-11-10 (ml/current.k_games): K_GAMES for the games of
+    # weeks 1-9, K_GAMES_LATE from week 10. Each K is measured on ITS OWN weeks against its own
+    # setting, and home field against the rule as it actually runs.
+    late = d["week"] >= LATE_FROM_WEEK
+    everything = pd.Series(True, index=d.index)
+    for hh in HFA_GRID:
+        d[f"RULE|H{hh}"] = np.where(late, d[f"K{K_GAMES_LATE}|H{hh}"], d[f"K{K_GAMES}|H{hh}"])
     hist = d["season"] < cur_season
     cur = d["season"] == cur_season
     run_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     vegas = {"hist": float((d.loc[hist, "vegas"] - d.loc[hist, "actual"]).abs().mean()),
              "cur": float((d.loc[cur, "vegas"] - d.loc[cur, "actual"]).abs().mean()) if cur.any() else np.nan}
     rows = []
-    dials = [("K_GAMES", K_GAMES, [(f"K{K}|H{HFA_CURRENT}", K) for K in K_GRID]),
-             ("HFA", HFA_CURRENT, [(f"K{K_GAMES}|H{h}", h) for h in HFA_GRID])]
-    for dial, current, cands in dials:
-        base = f"K{K_GAMES}|H{HFA_CURRENT}"
+    kc = [(f"K{K}|H{HFA_CURRENT}", K) for K in K_GRID]
+    dials = [("K_GAMES", K_GAMES, kc, f"K{K_GAMES}|H{HFA_CURRENT}", ~late),
+             ("K_GAMES_LATE", K_GAMES_LATE, kc, f"K{K_GAMES_LATE}|H{HFA_CURRENT}", late),
+             ("HFA", HFA_CURRENT, [(f"RULE|H{h}", h) for h in HFA_GRID], f"RULE|H{HFA_CURRENT}", everything)]
+    for dial, current, cands, base, wk_mask in dials:
         for col, value in cands:
-            h = _compare(d, col, base, hist)
-            c = _compare(d, col, base, cur)
+            h = _compare(d, col, base, hist & wk_mask)
+            c = _compare(d, col, base, cur & wk_mask)
             clears = (bool(h["diff"] < -h["se"]) and bool(c["diff"] < -c["se"])) if (h["n"] and c["n"]) else False
             rows.append({"run_at": run_at, "season": cur_season, "through_week": through, "dial": dial,
                          "candidate": float(value), "current": float(current), "is_current": float(value) == float(current),
@@ -270,7 +302,7 @@ def run(log=print, write: bool = True) -> pd.DataFrame:
     # ── report ───────────────────────────────────────────────────────
     log(f"calibration {cur_season} through week {through}: {int(hist.sum())} games 2021-{cur_season - 1}, "
         f"{int(cur.sum())} this season · Vegas MAE {vegas['hist']:.2f} / {vegas['cur']:.2f}")
-    for dial, current, _ in dials:
+    for dial, current, *_ in dials:
         sub = out[out["dial"] == dial]
         log(f"  {dial} (current {current:g}):  candidate   MAE 2021-{cur_season - 1}   MAE {cur_season}   Δ hist ± se     Δ {cur_season} ± se")
         for r in sub.itertuples():
@@ -326,7 +358,10 @@ def verdicts(latest: pd.DataFrame | None = None) -> list:
                 else:
                     break
         would_adopt = pick is not None and streak >= need
-        if pick is None:
+        if pick is None and not int(curr["n_cur"] or 0):
+            text = (f"keep {curr['current']:g} — none of its games played yet this season "
+                    f"(2021-{int(curr['season']) - 1}: best {sub.sort_values('mae_hist').iloc[0]['candidate']:g})")
+        elif pick is None:
             text = (f"keep {curr['current']:g} — no candidate beats it beyond noise on {blocks} "
                     f"(best this season {best['candidate']:g}, Δ {best['diff_cur']:+.2f} ± {best['se_cur']:.2f})")
         elif would_adopt and season_only:
