@@ -198,6 +198,25 @@ def _reserve_cached() -> dict:
 
 
 _REGULAR_CACHE = None
+_BACKUP_GAMES = {}        # {team: games this season NOT started by its regular} — filled with _REGULAR_CACHE
+
+# QB-out penalty scale: points per 100 percentile points of gap between the regular starter and
+# the best available backup. Measured 2026-11-10 on 391 backup starts of 2021-25 (scratchpad
+# qb_pen.py) against a QB-blind expectation (the calibrate harness: point-differential blend +
+# home field), as-of percentiles, games where the opponent also started a backup dropped:
+#   team's 1st-2nd game of the season without its regular (n=149): the formula at 7 charged
+#     1.8 pts, the closing line 2.6-2.9 (ratio 1.4-1.6), the result 5.1-5.5
+#   3rd game onward (n=242): the formula 1.5, the line 0.7-0.9, the result ~0 — by then the
+#     team's own season results carry the backup's games
+# So the FIRST TWO such games are charged at 10 (the market's price, not the noisier realized
+# one — the model does not beat the line), and later ones stay at 7. Two-rate 10/7 vs flat 7 on
+# those 391 games: MAE vs the line 3.261 → 3.237, vs the result 10.193 → 10.169, bias +0.34 →
+# +0.04. A lower late rate (5) measured better still on the harness but the engine absorbs a
+# backup's games more slowly than the harness does (results are 45% of the raw margin), so the
+# late rate is left where it was. Owner asked for the increase after Wentz (MIN, 2026 wk9).
+QB_OUT_SCALE = 7.0
+QB_OUT_SCALE_FRESH = 10.0
+QB_FRESH_GAMES = 2
 
 
 def regular_qbs() -> dict:
@@ -211,9 +230,9 @@ def regular_qbs() -> dict:
     day (Hurts → McKee, 2026 week 6), which is exactly when a chart-keyed rule would charge
     nothing. The key moves to the backup on its own once he has made more starts than the
     regular, by which time the performance side has absorbed his games."""
-    global _REGULAR_CACHE
+    global _REGULAR_CACHE, _BACKUP_GAMES
     if _REGULAR_CACHE is None:
-        out = {}
+        out, nb = {}, {}
         counts = None
         try:
             from ml.current import state
@@ -236,6 +255,10 @@ def regular_qbs() -> dict:
                 pick = chart1 if chart1 in tied else tied[0]
             if pick is not None:
                 out[team] = pick
+                if counts is not None and team in counts.index.get_level_values(0):
+                    c = counts.loc[team]
+                    nb[team] = int(c.sum() - c.get(pick, 0))       # games someone else started
+        _BACKUP_GAMES = nb
         _REGULAR_CACHE = out
     return _REGULAR_CACHE
 
@@ -595,7 +618,7 @@ def injury_impact(team: str, unavail: set = None) -> dict:
         # Best available backup, walking the chart. A backup with no multi-year EPA defaults to
         # the 40th percentile (measured better than a 10th-pct replacement default, see above),
         # BUT the chart order is information: he cannot be rated above a KNOWN quarterback
-        # listed ahead of him, and he loses 10 percentile points (~0.7 pts) for every injured
+        # listed ahead of him, and he loses 10 percentile points (0.7-1.0 pts) for every injured
         # backup he sits behind, floor 10. Jackson (93) on IR with Huntley (32) also out →
         # Fagnano 22 → 5.0 pts, instead of a flat 40 → 3.7, which charged the third-stringer
         # LESS than the second. Judgment call, not backtested: no QB3 start in the 2026 ledger.
@@ -611,7 +634,9 @@ def injury_impact(team: str, unavail: set = None) -> dict:
                 continue
             b = float(known) if known is not None and not pd.isna(known) else max(10.0, ceiling - 10.0 * skipped)
             break
-        d = max(0.0, (s - b) / 100.0 * 7.0)                # elite→replacement ≈ up to 7 pts
+        # fresh absence (the team's first two games this season without him) → the higher rate
+        scale = QB_OUT_SCALE_FRESH if _BACKUP_GAMES.get(team, 0) < QB_FRESH_GAMES else QB_OUT_SCALE
+        d = max(0.0, (s - b) / 100.0 * scale)
         if d > 0.1:
             pen += d; who.append(f"{next((n for g, n in qs if g == reg), 'QB1')} (QB)")
     # skill starters out → net loss after a ~65% replacement recovers most of the share.

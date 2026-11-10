@@ -163,6 +163,14 @@ backup the day a starter goes on IR, which is when a chart-keyed rule charged no
 McKee). Measured on the 2026 wk1-8 frozen ledger (scratchpad `wf_qb.py`): QB-change games
 MAE 12.7 → 11.3, 14-13 → 17-10 ATS; swapping the QB inside the unit instead of the penalty
 under-charges (the unit is mostly season-to-date performance).
+The penalty is (regular's percentile − backup's) / 100 × a scale, and the scale is TWO-RATE since
+2026-11-10: `QB_OUT_SCALE_FRESH` 10 for the team's first two games of the season without its
+regular (`_BACKUP_GAMES`, counted from play-by-play starts), `QB_OUT_SCALE` 7 after that. Measured
+on 391 backup starts of 2021-25 against a QB-blind expectation (scratchpad `qb_pen.py`): in those
+first two games the flat 7 charged 1.8 pts where the closing line charged 2.6-2.9 and the result
+5.1-5.5; from the third game on the line charges 0.7-0.9 against our 1.5 (the team's own results
+carry the backup by then), so the late rate was NOT raised. 10/7 vs flat 7: MAE vs the line 3.261
+→ 3.237, bias vs the result +0.34 → +0.04.
 
 ## Calibration (report only)
 
