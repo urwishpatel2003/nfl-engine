@@ -1071,6 +1071,41 @@ function pffPlayerRow(p){
       <span style="color:var(--muted);font-size:10px"> (PFF ${p.pff})</span></div>
     <span class="pffb" style="min-width:32px;text-align:center;color:${p.gap>0?'var(--good)':'var(--bad)'};background:${p.gap>0?'#22c55e1a':'#ef44441a'};border-color:${p.gap>0?'#22c55e44':'#ef444444'}">${p.gap>0?'+':''}${p.gap}</span></div>`;
 }
+function pffTrendCard(t){
+  if(!t||!t.teams||!t.teams.length) return '';
+  const col=v=>v==null?'var(--muted)':v>=1.5?'var(--good)':v<=-1.5?'var(--bad)':'var(--muted)';
+  const sg=v=>v==null?'–':(v>0?'+':'')+v.toFixed(1);
+  const tagc={up:'var(--good)',down:'var(--bad)',swing:'#b8a24a',steady:'var(--muted)',bye:'var(--muted)'};
+  const rows=t.teams.map(r=>`<tr onclick="go('#/team/${r.team}')" style="cursor:pointer">
+      <td><div class="tmc"><img src="${r.logo}" onerror="this.style.visibility='hidden'"><span class="ab">${esc(r.team)}</span></div></td>
+      <td>${r.season==null?'–':r.season.toFixed(1)}</td>
+      <td style="color:${col(r.delta)};font-weight:700">${r.tag==='bye'?'bye':sg(r.delta)}</td>
+      ${t.cols.map(c=>`<td style="color:${col(r.cats[c.key])}">${r.tag==='bye'?'':sg(r.cats[c.key])}</td>`).join('')}
+      <td style="color:var(--muted)">${r.swing==null?'–':r.swing.toFixed(1)}</td>
+      <td style="color:${tagc[r.tag]||'var(--muted)'};font-weight:700">${r.tag==='bye'?'':esc(r.tag)}</td></tr>`).join('');
+  const prow=p=>`<div class="pl"><img src="${p.logo}" style="width:20px;height:20px;object-fit:contain" onerror="this.style.visibility='hidden'">
+    <div class="pn">${esc(p.name)} <span style="color:var(--muted);font-size:10.5px">${p.team} · ${p.pos} · ${esc(p.role)}</span></div>
+    <div style="font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap">
+      <span style="color:var(--muted)">${p.prev.toFixed(1)} → </span><b>${p.last.toFixed(1)}</b>
+      <span style="color:var(--muted);font-size:10px"> (season ${p.season.toFixed(1)}, ${p.n} plays)</span></div>
+    <span class="pffb" style="min-width:38px;text-align:center;color:${p.trend>0?'var(--good)':'var(--bad)'};background:${p.trend>0?'#22c55e1a':'#ef44441a'};border-color:${p.trend>0?'#22c55e44':'#ef444444'}">${p.trend>0?'+':''}${p.trend.toFixed(0)}</span></div>`;
+  return `<div class="pad"><div class="card">
+      <h2>Week-to-week movement <span>PFF season grades, week ${t.prev_week} → week ${t.through_week} · snapshots kept for weeks ${t.weeks.join(', ')}</span></h2>
+      <div class="lstat-wrap"><table class="lstat" style="min-width:860px">
+        <thead><tr><th class="tmh">Team</th><th>Overall</th><th>Δ week</th>${t.cols.map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>Swing</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <div class="mnote">Δ = how far the season-to-date grade moved since the previous pull (one more game on top of the season, so a
+        2-point move in the overall grade is a big game). Swing = how uneven the team's stretches have been across the snapshots.
+        up / down = a move beyond one standard deviation of the league's this week. <b>Display only</b>: the model reads the
+        season-to-date grades blended toward last season; whether the trend predicts the next week is measured every pull and is not yet established.</div>
+    </div></div>
+    ${t.up?`<div class="pad"><div class="box" style="margin-top:0">
+      <div class="card"><h2>Players trending up <span>newest stretch vs their season before it</span></h2>${t.up.map(prow).join('')}</div>
+      <div class="card"><h2>Players trending down <span>newest stretch vs their season before it</span></h2>${t.down.map(prow).join('')}</div>
+    </div></div>
+    <div class="pad"><div class="mnote">The newest-stretch grade is recovered from two season-to-date grades and the playing time
+      between them. It is an approximation, clipped to 0–100: good for spotting movers, not a grade to quote. Regular contributors only.</div></div>`:''}`;
+}
 function pffUploadBox(){
   return `<div class="card"><h2>Load PFF data onto this server</h2>
     <div class="note">Upload your locally built parquets from <code>data/processed/</code> (the repo folder syncs
@@ -1135,6 +1170,7 @@ async function viewPffCompare(){
       <b>percentile vs percentile</b> (our 0–100 rating is a position percentile; PFF grades are converted to
       percentiles within their position group — raw PFF grades shown in parentheses). Starters &amp; primary
       backups with measured ratings only. Big gaps are the scouting questions worth digging into.</div>
+    ${pffTrendCard(d.trend)}
     ${T?`<div class="pad"><div class="card">
       <h2>Team ranking: ours vs PFF <span>${vintage}</span></h2>
       <div class="lstat-wrap"><table class="lstat" style="min-width:520px">

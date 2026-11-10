@@ -893,6 +893,56 @@ def api_pff_compare():
         played = int((tg["wins"] + tg["losses"] + (tg["ties"] if "ties" in tg.columns else 0)).max()) \
             if {"wins", "losses"} <= set(tg.columns) else None
         payload["teams"] = {"season": season_tg, "through_games": played, "rows": teams}
+
+    # Week-to-week movement (pff_trend.py: built on the laptop from the dated snapshots in
+    # pff_history/ and shipped with the deploy like every pff_*.parquet). How far each season
+    # grade moved since the previous pull, and the players whose newest stretch sits furthest
+    # from their body of work. DISPLAY ONLY — the talent units read the season-to-date grades
+    # (ml/squad._pff_table); `python pff_trend.py --test` is the standing check of whether the
+    # trend says anything about the next week beyond the line.
+    tt_path, tp_path = PROC / "pff_trend_teams.parquet", PROC / "pff_trend_players.parquet"
+    if tt_path.exists():
+        try:
+            tt = pd.read_parquet(tt_path)
+            show = ["grades_offense", "grades_pass", "grades_pass_block", "grades_pass_route", "grades_run",
+                    "grades_run_block", "grades_defense", "grades_run_defense", "grades_pass_rush_defense",
+                    "grades_coverage_defense"]
+            labels = {c: str(tt.loc[tt["cat"] == c, "label"].iloc[0]) for c in show if (tt["cat"] == c).any()}
+            piv = tt.pivot(index="team", columns="cat", values="delta")
+            ov = tt[tt["cat"] == "grades_overall"].set_index("team")
+            f1 = lambda v: None if pd.isna(v) else round(float(v), 1)
+            trows = []
+            for team, r in ov.iterrows():
+                m = meta.get(team, {})
+                trows.append({"team": team, "name": m.get("team_name", team), "logo": m.get("team_logo_espn", ""),
+                              "season": f1(r["season"]), "delta": f1(r["delta"]), "last": f1(r["last"]),
+                              "swing": f1(r["swing"]), "tag": r["tag"],
+                              "cats": {c: f1(piv.loc[team, c]) if c in piv.columns else None for c in labels}})
+            trows.sort(key=lambda x: -(x["delta"] if x["delta"] is not None else 0.0))
+            trend = {"through_week": int(tt["through_week"].iloc[0]), "prev_week": int(tt["prev_week"].iloc[0]),
+                     "weeks": [int(w) for w in str(tt["stretches"].iloc[0]).split(",")],
+                     "cols": [{"key": c, "label": labels[c]} for c in labels], "teams": trows}
+            if tp_path.exists():
+                tp = pd.read_parquet(tp_path)
+                # regular contributors only: several games of work behind the season grade, a
+                # full game's worth in the stretch — a 12-snap cameo is not a trend
+                tp = tp[tp["trend"].notna() & (tp["n_season"] >= 4 * tp["min_n"])]
+                # one row per player — the role he plays most (a corner's Defense row, not his
+                # Coverage and Pass rush rows as well; a receiver's routes, not his run blocking)
+                tp = tp[~(tp["role"].isin(["Pass block", "Run block"]) & ~tp["position"].isin(["T", "G", "C"]))]
+                tp = tp.sort_values("n_season", ascending=False).drop_duplicates("pff_id")
+
+                def prow(r):
+                    return {"name": r.player, "team": r.team, "pos": r.position, "role": r.role,
+                            "prev": round(float(r.prev), 1), "last": round(float(r.last), 1),
+                            "season": round(float(r.season), 1), "n": int(r.n_last),
+                            "trend": round(float(r.trend), 1),
+                            "logo": meta.get(r.team, {}).get("team_logo_espn", "")}
+                trend["up"] = [prow(r) for r in tp.nlargest(15, "trend").itertuples()]
+                trend["down"] = [prow(r) for r in tp.nsmallest(15, "trend").itertuples()]
+            payload["trend"] = trend
+        except Exception as e:
+            print(f"[pff] trend block skipped: {str(e)[:120]}", flush=True)
     _PFF_COMPARE = payload
     return jsonify(_native(payload))
 

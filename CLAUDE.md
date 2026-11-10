@@ -172,6 +172,23 @@ first two games the flat 7 charged 1.8 pts where the closing line charged 2.6-2.
 carry the backup by then), so the late rate was NOT raised. 10/7 vs flat 7: MAE vs the line 3.261
 → 3.237, bias vs the result +0.34 → +0.04.
 
+## PFF week-to-week movement (display only)
+
+`pff_trend.py` turns the dated snapshots in `data/processed/pff_history/` (team grades, roster
+grades and, since the week 9 pull of 2026, the nine unit reports — copy `pff_season_*.parquet`
+there as `…_2026_wkNN` after every pull) into `pff_trend_teams.parquet` / `pff_trend_players.parquet`
+(git-ignored, ship with the deploy): how far each season-to-date grade moved since the previous
+pull, the stretch in between recovered from two season grades and the playing time between them
+(an approximation — team season grades are not a plain mean of game grades, so the recovered
+number ranks movers and is never shown as a team grade), and a swing measure across snapshots.
+Shown as the "Week-to-week movement" card on PFF vs Model (`payload["trend"]` in
+`api_pff_compare`). NOT a model input. `python pff_trend.py --test` regresses next week's
+actual-minus-closing-line on the trend difference for every snapshot pair on disk: first run
+(2026-11-10, 25 games of weeks 8-9) slope +0.142 ± 0.092 pts per grade point (t +1.5), 17-8
+backing the better trend — suggestive, two weeks, proves nothing. The results-based version
+(last three games vs season) added nothing over 2021-25 (t +0.9). Re-run `--test` at every pull
+and wire nothing until it holds over a real sample.
+
 ## Calibration (report only)
 
 `ml/calibrate.py` re-measures the blend dials every week inside the refresh (`rebuild_light`)
