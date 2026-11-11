@@ -73,7 +73,7 @@ CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # CAL_MARGIN's current value is re
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
 _UNIT_KEYS = ("base", "pass", "sack", "success", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
-_REST_KEYS = ("injuries", "scheme", "context", "trend")   # carried whole; "trend" since 2026-11-10 (ml/trend.py)
+_REST_KEYS = ("injuries", "lineup", "scheme", "context", "trend")   # carried whole; "trend" since 2026-11-10 (ml/trend.py)
 
 
 def _ledger_games() -> pd.DataFrame:

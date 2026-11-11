@@ -12,6 +12,7 @@ current: when a source is added, a signal wired or a test run, update the matchi
 | `pbp_<season>.parquet` (72 columns, 2019+) | opponent-adjusted pass / rush EPA per play on offence and defence; EPA lost to sacks; pass success rate; quarterback efficiency over five seasons; team passing level; who the regular quarterback is and how many games he has missed; pace and pass rate; field-goal make rate | `ml/adjust` → `ml/current` → `ml/matchup_engine.team_units` (the 45% results half); `ml/squad._qb_value_table`; `ml/projections` (QB charge) |
 | `schedules.parquet` | scores (points for / against, K blend), closing and current lines, venue, rest, kickoff | results blend, per-team home field, the margin calibration (market scale), market-anchored total, picks and grading |
 | `injuries`, `depth_2026_current`, `rosters_2026`, `data/processed/availability_overrides.json` | who is out | quarterback charge, skill-player charges, unit injury deltas |
+| `snap_counts` (current season, in the availability pull) | each player's share of his unit's snaps | missing-starters term `lineup`: 0.4 points per injured lineman / defender, results-half share for players traded away or acquired |
 | `snap_counts`, `seasonal_stats`, `player_stats`, `rosters_seasonal`, `pfr_defense`, `pfr_passing` | player production and playing time | the stats side (20%) of the roster-talent units, depth-chart ratings, box-score projections |
 | `data/processed/pff_grades*.parquet`, `pff_season_*.parquet` (licensed, local + deploy only) | PFF grades of the men who play, snap-weighted, blended toward last season | the PFF side (80%) of the roster-talent units (55% of the raw margin) |
 | `data/processed/pff_scheme_*.parquet` | man / zone rates and receiver splits | coverage clash, at most 0.5 points |
@@ -64,6 +65,7 @@ current: when a source is added, a signal wired or a test run, update the matchi
 | Defence interception rate | −0.007 ± 0.006 | not wired |
 | Defence success rate allowed | +0.012 ± 0.007 worse | rejected |
 | Rush weights up or down | flat | no change |
+| Missing non-QB starters by snap share | market −0.44 ± 0.06 and result −0.95 ± 0.29 per starter (2021-25); our 2026 board +0.81 ± 0.19 above the line per missing starter | wired 2026-11-11 at 0.4 (linemen, defenders; trades on the results half) |
 | Stripping turnover / 4th-down / kicking luck from results | +0.005 ± 0.031 | rejected |
 | Momentum (last three games vs season) | t +0.9 | rejected |
 | Penalty EPA | t −0.34 | rejected |

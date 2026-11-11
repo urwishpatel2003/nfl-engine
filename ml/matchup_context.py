@@ -153,6 +153,142 @@ def unit_injury_deltas(team: str) -> dict:
     return d
 
 
+# ── 1b. missing starters by playing time: linemen, defenders, trades ─────────────────
+# The unit deltas above move a unit's z by a rating-scaled amount that comes to ~0.1 point for a
+# lost starter, and nothing at all for a man who was TRADED (he is not on the report). Measured
+# 2026-11-11 (scratchpad absence.py / absence26.py / absence26_known.py):
+#   2021-25, 687 games with both regular quarterbacks, PFR snap counts: per STARTER-EQUIVALENT a
+#   team is missing (a player's share of the unit's snaps over all its earlier games that season,
+#   zeros included, players at 0.25+), the market takes -0.44 +/- 0.06 off a results-based
+#   expectation and the result -0.95 +/- 0.29. By unit vs the market: O-line -0.50, skill -0.41,
+#   D-line -0.52, linebackers -0.34, defensive backs -0.41. Departed -0.38 +/- 0.25, arrived
+#   +0.89 +/- 0.25.
+#   OUR OWN 2026 board, 71 games: we sat +0.81 +/- 0.19 points per missing starter ABOVE the
+#   closing line (+0.73 +/- 0.23 using only what was known before kickoff — Out / Doubtful /
+#   reserve — which is 80% of the absences; +0.85 +/- 0.27 for linemen and defenders).
+# So the model under-reacted to absences, by about the whole effect, for everyone but the skill
+# players (whose usage-based charge in ml/projections.injury_impact is already ~0.4 a starter).
+#   injured lineman / defender: ABSENT_PTS x share      (neither half of the model knows)
+#   departed player (any non-QB): ABSENT_PTS x RESULTS_SHARE x share   (the talent half already
+#       dropped him when the roster moved; only the results half still carries him)
+#   arrived player: the mirror credit, on the share he earned elsewhere, fading as the new team's
+#       own games with him accumulate
+# ABSENT_PTS 0.4 is the market's figure less the ~0.05 the unit deltas already apply — the low
+# end of the evidence on purpose: on the 71 games it moves us toward the line (MAE vs the closing
+# line 2.04 -> 1.96) while the gain against results is too small to see there (-0.02 +/- 0.05).
+ABSENT_PTS = 0.4
+RESULTS_SHARE = 0.45          # the results half of the raw margin (ml/matchup_engine)
+ABSENT_MIN_SHARE = 0.25       # a rotation player below this is not a starter-equivalent
+ABSENT_CAP = 4.0              # most one team can be charged; ABSENT_CREDIT_CAP the most credited
+ABSENT_CREDIT_CAP = 1.5
+_SNAP_GROUP = {"T": "OL", "G": "OL", "C": "OL", "OL": "OL", "OT": "OL", "OG": "OL",
+               "WR": "SKILL", "TE": "SKILL", "RB": "SKILL", "FB": "SKILL", "HB": "SKILL",
+               "DE": "DL", "DT": "DL", "NT": "DL", "DL": "DL",
+               "LB": "LB", "OLB": "LB", "ILB": "LB", "MLB": "LB",
+               "CB": "DB", "S": "DB", "FS": "DB", "SS": "DB", "DB": "DB"}
+_NAME_SUFFIX = {"jr", "sr", "ii", "iii", "iv", "v"}
+_ABS_CACHE = None            # cleared with the other caches after a refresh
+
+
+def _name_key(s) -> str:
+    """Name key shared by the snap counts (PFR), the injury report and the depth chart."""
+    import re as _re
+    t = [w for w in _re.sub(r"[^a-z ]", "", str(s).lower().replace("-", " ")).split() if w not in _NAME_SUFFIX]
+    return "".join(t)
+
+
+def _lineup_table() -> dict:
+    """{team: {"pts", "out", "departed", "arrived"}} for the season in progress, {} before a
+    team has played three games or when this season's snap counts are not on disk."""
+    global _ABS_CACHE
+    if _ABS_CACHE is not None:
+        return _ABS_CACHE
+    out = {}
+    try:
+        from ml.current import state
+        from ml.projections import unavailable_map, current_reports, _injury_dnp, OUT_STATUSES
+        import numpy as np
+        st = state()
+        sc = pd.read_parquet(RAW / "snap_counts.parquet")
+        sc = sc[(sc["season"] == st["season"]) & (sc["game_type"].astype(str).str.upper() == "REG")].copy()
+        if sc.empty or not st.get("in_progress"):
+            _ABS_CACHE = {}
+            return _ABS_CACHE
+        sc["grp"] = sc["position"].map(_SNAP_GROUP)
+        sc = sc[sc["grp"].notna()]
+        sc["pct"] = np.where(sc["grp"].isin(["OL", "SKILL"]), sc["offense_pct"], sc["defense_pct"]).astype(float)
+        sc["k"] = sc["player"].map(_name_key)
+        dc = pd.read_parquet(RAW / "depth_2026_current.parquet", columns=["team", "gsis_id", "player_name", "pos_abb"])
+        dc = dc[dc["pos_abb"] != "QB"].copy()
+        dc["k"] = dc["player_name"].map(_name_key)
+        chart = {t: set(x["k"]) for t, x in dc.groupby("team")}
+        on_team = {}
+        for t, ks in chart.items():
+            for k in ks:
+                on_team.setdefault(k, set()).add(t)
+        un = unavailable_map()
+        out_keys = {t: set(x.loc[x["gsis_id"].astype(str).isin(un), "k"]) for t, x in dc.groupby("team")}
+        inj = current_reports()
+        if not inj.empty and "team" in inj.columns:
+            hurt = inj[inj["report_status"].isin(OUT_STATUSES) | inj.apply(_injury_dnp, axis=1)]
+            for t, x in hurt.groupby("team"):
+                out_keys.setdefault(t, set()).update(x["full_name"].map(_name_key))
+        # each player's season share with each team he has played for: mean over ALL that
+        # team's games so far (zeros included — a man gone for weeks fades as the results do)
+        team_games = sc.groupby("team")["week"].nunique()
+        tot = sc.groupby(["team", "k"]).agg(s=("pct", "sum"), n=("week", "nunique"), grp=("grp", "first"), name=("player", "first")).reset_index()
+        tot["share"] = tot["s"] / tot["team"].map(team_games).clip(lower=1)
+        last_week = sc.groupby(["team", "k"])["week"].max()
+        for team, x in tot.groupby("team"):
+            ng = int(team_games.get(team, 0))
+            if ng < 3:
+                continue
+            rec = {"pts": 0.0, "out": [], "departed": [], "arrived": []}
+            charge = 0.0
+            for r in x[x["share"] >= ABSENT_MIN_SHARE].itertuples():
+                if r.k in out_keys.get(team, set()):
+                    if r.grp != "SKILL":                   # skill players: injury_impact charges them
+                        charge += ABSENT_PTS * r.share
+                        rec["out"].append({"name": r.name, "share": round(float(r.share), 2)})
+                elif r.k not in chart.get(team, set()) and (on_team.get(r.k, set()) - {team}):
+                    charge += ABSENT_PTS * RESULTS_SHARE * r.share
+                    rec["departed"].append({"name": r.name, "share": round(float(r.share), 2),
+                                            "to": sorted(on_team[r.k] - {team})[0]})
+            credit = 0.0
+            for k in chart.get(team, set()) - out_keys.get(team, set()):
+                prev = tot[(tot["k"] == k) & (tot["team"] != team)]
+                if prev.empty:
+                    continue
+                p = prev.sort_values("s", ascending=False).iloc[0]
+                # his share with the old team over ITS games up to his last one there
+                old_games = max(int(sc[(sc["team"] == p["team"]) & (sc["week"] <= last_week[(p["team"], k)])]["week"].nunique()), 1)
+                old_share = float(p["s"]) / old_games
+                if old_share < ABSENT_MIN_SHARE:
+                    continue
+                mine = tot[(tot["k"] == k) & (tot["team"] == team)]
+                with_us = int(mine["n"].iloc[0]) if len(mine) else 0
+                w = max(0.0, 1.0 - with_us / ng)
+                if w <= 0:
+                    continue
+                credit += ABSENT_PTS * RESULTS_SHARE * old_share * w
+                rec["arrived"].append({"name": str(p["name"]), "share": round(old_share, 2), "from": str(p["team"])})
+            rec["pts"] = round(min(charge, ABSENT_CAP) - min(credit, ABSENT_CREDIT_CAP), 2)
+            for key in ("out", "departed", "arrived"):
+                rec[key].sort(key=lambda d: -d["share"])
+            out[team] = rec
+    except Exception as e:
+        print(f"[lineup] skipped: {str(e)[:140]}", flush=True)
+        out = {}
+    _ABS_CACHE = out
+    return _ABS_CACHE
+
+
+def lineup_absences(team: str) -> dict:
+    """Points this team should be marked DOWN (negative = up) for missing / departed / newly
+    arrived non-quarterback starters, with the names. See the note at ABSENT_PTS."""
+    return _lineup_table().get(team) or {"pts": 0.0, "out": [], "departed": [], "arrived": []}
+
+
 # ── mobile QB: the QUARTERBACK's own scramble share, not the team's ──────────────────
 # The "mobile QB vs contain" rule read team_styles.qb_rush_rate, a TEAM season stat. When the
 # starter changes mid-season that rate keeps describing the old starter: Hurts went to IR in

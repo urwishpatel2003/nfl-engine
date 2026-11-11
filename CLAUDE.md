@@ -192,12 +192,29 @@ QUARTERBACK WHO IS GONE COUNTS AS OUT (`injury_impact`, since 2026-11-11): the r
 with the most starts in the team's play-by-play, and after a trade he is neither injured nor on
 its chart — the Raiders were charged nothing for Cousins (nine starts, to the Vikings) until this
 rule; the label reads "(QB, traded)". Check after wiring: Seahawks at Raiders went from SEA by 4.0
-to SEA by 6.5 while the line went −3.5 → −6.5. KNOWN GAP: for a non-quarterback the results half
-(45%) of the old team still carries him and the new team's does not until games accumulate — the
-talent half moves at once. The 2026 deadline: Cousins LV→MIN, Brissett ARI→BAL, Simmons TEN→CHI,
+to SEA by 6.5 while the line went −3.5 → −6.5. Non-quarterbacks go through the missing-starters
+term below (results half only, since the talent half moves at once). The 2026 deadline: Cousins LV→MIN, Brissett ARI→BAL, Simmons TEN→CHI,
 Nelson IND→SEA, Buckner and Allen IND→SF, Downs IND→KC, Bates ATL→JAX, Davis PHI→JAX, Godchaux
 NO→JAX, Hooker TEN→BUF, Harrison ARI→HOU, Jurgens PHI→BAL, Neuzil ATL→BAL, Henley LAC→DEN,
 Cisco NYJ→DET, Porter PIT→DAL.
+
+**Missing starters (`ml/matchup_context.lineup_absences`, component `lineup`, since 2026-11-11).**
+Each non-quarterback's share of his unit's snaps over ALL the team's games this season (PFR snap
+counts, zeros included so a long absence fades as the results absorb it; 0.25+ counts) is charged
+when he is unavailable: an injured LINEMAN or DEFENDER at `ABSENT_PTS` 0.4 x share (skill players
+keep the usage-based charge in `injury_impact`, already ~0.4 a starter); a player TRADED AWAY at
+0.4 x `RESULTS_SHARE` 0.45 x share (only the results half still carries him); a player ACQUIRED
+gets the mirror credit on the share he earned elsewhere, fading as his games with the new team
+accumulate. Caps 4.0 charged / 1.5 credited per team. Evidence (scratchpad `absence*.py`):
+2021-25, 687 games, per starter-equivalent missing the market takes −0.44 ± 0.06 off a
+results-based expectation and the result −0.95 ± 0.29 (O-line −0.50, D-line −0.52, DBs −0.41,
+LBs −0.34 vs the market); on our own 2026 board (71 games) we sat +0.81 ± 0.19 points per missing
+starter ABOVE the closing line, +0.73 ± 0.23 on what was known before kickoff (80% of absences).
+The old unit deltas were worth ~0.1 a starter. On those 71 games the charge moves us toward the
+line (MAE vs closing 2.04 → 1.96); against results the gain is too small to see (−0.02 ± 0.05).
+Snap counts are part of the availability pull (`LIGHT_FILES`) and refresh-managed on the volume.
+Own row in the Matchup breakdown with the names, 🧩 row on the slate card. Week 10 of 2026:
+margins moved 0.42 on average, 1.5 at most (Colts: three defenders out, four starters traded).
 
 ## PFF week-to-week movement (a margin term since 2026-11-10)
 

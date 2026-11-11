@@ -70,6 +70,9 @@ def _candidate_urls(season: int) -> dict:
         "schedules": [f"{NFLDATA}/games.parquet", f"{NFLDATA}/games.csv"],
         "depth_charts": [f"{NFLVERSE}/depth_charts/depth_charts_{s}.parquet"],
         f"rosters_{s}": [f"{NFLVERSE}/rosters/roster_{s}.parquet"],
+        # per-game snap counts (PFR): each player's share of his unit's snaps → the
+        # missing-starters term (ml/matchup_context.lineup_absences). ~130 KB a season.
+        "snap_counts": [f"{NFLVERSE}/snap_counts/snap_counts_{s}.parquet"],
         # PFR weekly advanced stats (per-season assets): the per-player pass-rush, coverage
         # and O-line pass-protection tables in ml/squad read these, so player cards and unit
         # grades roll with the season instead of freezing on last year's file.
@@ -165,7 +168,7 @@ def _merge_by_season(name: str, df: pd.DataFrame, season: int) -> int:
     return len(df)
 
 
-LIGHT_FILES = ("injuries", "depth_charts", "schedules")   # + rosters_{season}: availability feeds
+LIGHT_FILES = ("injuries", "depth_charts", "schedules", "snap_counts")   # + rosters_{season}: availability feeds
                                                           # (schedules = final scores → the pick record grades itself)
 
 

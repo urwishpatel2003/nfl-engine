@@ -1574,7 +1574,7 @@ def _adjusted_prediction(home: str, away: str, neutral: bool = False, unavail=No
     nudges, (3) the flat QB/skill availability points penalty — then recompute margin/total/wp."""
     from ml.matchup_engine import project_game
     from ml.projections import injury_impact, unavailable_ids
-    from ml.matchup_context import unit_injury_deltas, scheme_matchup
+    from ml.matchup_context import unit_injury_deltas, scheme_matchup, lineup_absences
     if unavail is None:
         unavail = unavailable_ids()
     unit_adj = {home: unit_injury_deltas(home), away: unit_injury_deltas(away)}
@@ -1583,8 +1583,10 @@ def _adjusted_prediction(home: str, away: str, neutral: bool = False, unavail=No
         return res
     imp = {home: injury_impact(home, unavail), away: injury_impact(away, unavail)}
     sch = scheme_matchup(home, away)
-    hs = res["pred_home_score"] - imp[home]["pts"] + sch["home_delta"]
-    as_ = res["pred_away_score"] - imp[away]["pts"] + sch["away_delta"]
+    # missing starters by playing time — linemen, defenders, traded players (ml/matchup_context)
+    lu = {home: lineup_absences(home), away: lineup_absences(away)}
+    hs = res["pred_home_score"] - imp[home]["pts"] + sch["home_delta"] - lu[home]["pts"]
+    as_ = res["pred_away_score"] - imp[away]["pts"] + sch["away_delta"] - lu[away]["pts"]
     margin = hs - as_
     if res.get("total_source") == "market":
         # injuries and scheme move the MARGIN; the total stays on the market line (which
@@ -1596,12 +1598,14 @@ def _adjusted_prediction(home: str, away: str, neutral: bool = False, unavail=No
     _wp = float(1 / (1 + np.exp(-res["pred_margin"] / 13.5 * np.pi / np.sqrt(3))))
     res["home_win_prob"], res["away_win_prob"] = round(_wp, 3), round(1 - _wp, 3)
     res["injury_impact"] = imp
+    res["lineup"] = lu
     res["scheme_matchup"] = sch
     res["unit_injuries"] = {t: {k: v for k, v in d.items() if abs(v) > 1e-9}
                             for t, d in unit_adj.items()}
     if "components" in res:                       # the two second-order layers, same sign convention
         res["components"]["injuries"] = round(-imp[home]["pts"] + imp[away]["pts"], 2)
         res["components"]["scheme"] = round(sch["home_delta"] - sch["away_delta"], 2)
+        res["components"]["lineup"] = round(-lu[home]["pts"] + lu[away]["pts"], 2)
     return res
 
 
@@ -2252,6 +2256,7 @@ def _slate_sig() -> str:
     schedule, the built styles / grades, and the model code. If any of it moved, recompute."""
     names = [RAW / n for n in ("injuries.parquet", "rosters_2026.parquet", "depth_2026_current.parquet",
                                "pbp_2026.parquet", "pbp_2025.parquet", "schedules.parquet",
+                               "snap_counts.parquet",             # playing-time shares → the missing-starters term
                                "weather_forecast.parquet")]       # kickoff forecasts enter the context deltas
     names += [PROC / n for n in ("team_styles.parquet", "pff_grades.parquet", "pff_grades_2025.parquet",
                                  "pff_scheme_receiving.parquet", "pff_scheme_defense.parquet",   # coverage clash inputs
@@ -2389,6 +2394,7 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
         "inj_home": pred["injury_impact"][home], "inj_away": pred["injury_impact"][away],
         "context_delta": {"home": ctx["home_delta"], "away": ctx["away_delta"]},
         "trend": tr if tr["applies"] else None,
+        "lineup_home": pred.get("lineup", {}).get(home), "lineup_away": pred.get("lineup", {}).get(away),
     }
     pred["trend"] = tr if tr["applies"] else None
     pred.update({"pred_home_score": hs, "pred_away_score": as_, "pred_margin": margin,
@@ -3565,6 +3571,7 @@ def clear_caches(scope: str = "full"):
                       ("ml.projections", "_PASS_LEVEL_CACHE"),   # team passing level moves with each week's plays
                       ("ml.availability", "_WEEK_CACHE"),       # pinned availability: the predicted week rolls
                       ("ml.trend", "_CACHE"),                   # the PFF trend table arrives with a deploy / upload
+                      ("ml.matchup_context", "_ABS_CACHE"),     # missing starters: snaps, charts and reports all move
                       ("ml.squad", "_COACH_CUR")]:          # in-season coaching score moves with games played
         try:
             import importlib
