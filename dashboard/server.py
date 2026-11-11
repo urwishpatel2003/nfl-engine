@@ -3562,6 +3562,7 @@ def clear_caches(scope: str = "full"):
                       ("ml.projections", "_RANK_CACHE"), ("ml.projections", "_TV_CACHE"),
                       ("ml.projections", "_USAGE_CACHE"), ("ml.projections", "_RESERVE_CACHE"),
                       ("ml.projections", "_REGULAR_CACHE"),   # regular starter moves with each week's starts
+                      ("ml.projections", "_PASS_LEVEL_CACHE"),   # team passing level moves with each week's plays
                       ("ml.availability", "_WEEK_CACHE"),       # pinned availability: the predicted week rolls
                       ("ml.trend", "_CACHE"),                   # the PFF trend table arrives with a deploy / upload
                       ("ml.squad", "_COACH_CUR")]:          # in-season coaching score moves with games played

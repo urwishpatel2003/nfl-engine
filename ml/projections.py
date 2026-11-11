@@ -214,9 +214,63 @@ _BACKUP_GAMES = {}        # {team: games this season NOT started by its regular}
 # +0.04. A lower late rate (5) measured better still on the harness but the engine absorbs a
 # backup's games more slowly than the harness does (results are 45% of the raw margin), so the
 # late rate is left where it was. Owner asked for the increase after Wentz (MIN, 2026 wk9).
-QB_OUT_SCALE = 7.0
-QB_OUT_SCALE_FRESH = 10.0
+#
+# 2026-11-11 — the charge now also reads THE TEAM AROUND HIM (owner: "merge the EPA per dropback
+# kind of metrics with a good offensive line into QB"). Same 391 backup starts, with the
+# regular-quarterback games as a control line (a strong team always sits above the market in
+# that harness; only the excess in backup starts is a quarterback effect — scratchpad
+# qb_env_control.py, qb_rule.py):
+#   - a quarterback change costs something even when the two men rate alike: intercept
+#     +1.63 +/- 0.39 against the market, and +0.88 +/- 0.40 more in the first two games
+#   - the percentile gap is worth about half of what was charged: 0.52 +/- 0.13 per point of
+#     the old 7-scale charge
+#   - the better the team's passing game has been, the more there is to lose: +6.7 +/- 1.9
+#     points per 1.0 of the team's EPA per dropback above the league (market), +8.6 +/- 6.6
+#     (result). Thirds of that level, old charge / market / result: good passing teams 2.95 /
+#     4.15 / 3.94, middle 1.86 / 1.93 / 3.17, poor 1.48 / 1.28 / 0.93
+#   charge = max(0, 1.0 + 1.5 (first two games) + 0.6 x gap + 8 x team passing level)
+# against the 10/7 rule, out of sample by season and without fitting: MAE vs the market -0.057
+# +/- 0.050, vs the result -0.086 +/- 0.050 — a MODEST gain; what it buys is the calibration
+# by team (new charge 3.66 / 1.88 / 0.94 for the thirds above). Splitting the quarterback's own
+# record into clean-pocket efficiency and pressure rate (qb_context.py) did NOT beat the plain
+# percentile gap, so the gap stays as it was.
+QB_OUT_SCALE = 7.0        # points per 100 percentile points of gap, before QB_OUT_GAP
+QB_OUT_BASE = 1.0         # any change of quarterback
+QB_OUT_EARLY = 1.5        # more in the team's first QB_FRESH_GAMES games without the regular
+QB_OUT_GAP = 0.6          # share of the percentile-gap charge that is kept
+QB_OUT_ENV = 8.0          # points per 1.0 EPA/dropback of the team's passing level above the league
 QB_FRESH_GAMES = 2
+_PASS_LEVEL_CACHE = None  # {team: passing level}; cleared with the other caches after a refresh
+
+
+def team_pass_level(team: str) -> float:
+    """The team's passing game this season as it has actually run: EPA per dropback (pass
+    attempts, sacks and scrambles) minus the league's, this season's blended with last season's
+    by the same g/(g+K) weight every in-season view uses. Positive = a passing game worth more
+    than average — the thing a team loses a share of when its quarterback changes."""
+    global _PASS_LEVEL_CACHE
+    if _PASS_LEVEL_CACHE is None:
+        out = {}
+        try:
+            from ml.current import state, weights
+            st = state()
+
+            def lvl(season):
+                p = pd.read_parquet(RAW / f"pbp_{season}.parquet",
+                                    columns=["week", "posteam", "pass_attempt", "qb_scramble", "epa"])
+                p = p[(p["week"] <= 18) & p["epa"].notna() & ((p["pass_attempt"] == 1) | (p["qb_scramble"] == 1))]
+                return p.groupby("posteam")["epa"].mean() - float(p["epa"].mean())
+            cur = lvl(st["season"])
+            w = weights()
+            pri = lvl(st["prior"]) if st.get("prior") else None
+            for t in cur.index:
+                wt = float(w.get(t, 0.0)) if len(w) else 1.0
+                pv = float(pri.get(t, 0.0)) if pri is not None else 0.0
+                out[t] = wt * float(cur[t]) + (1 - wt) * pv
+        except Exception:
+            out = {}
+        _PASS_LEVEL_CACHE = out
+    return float(_PASS_LEVEL_CACHE.get(team, 0.0))
 
 
 def regular_qbs() -> dict:
@@ -635,9 +689,13 @@ def injury_impact(team: str, unavail: set = None) -> dict:
                 continue
             b = float(known) if known is not None and not pd.isna(known) else max(10.0, ceiling - 10.0 * skipped)
             break
-        # fresh absence (the team's first two games this season without him) → the higher rate
-        scale = QB_OUT_SCALE_FRESH if _BACKUP_GAMES.get(team, 0) < QB_FRESH_GAMES else QB_OUT_SCALE
-        d = max(0.0, (s - b) / 100.0 * scale)
+        # base + early extra + a share of the rating gap + the team's passing level (see the
+        # note at the constants): a change behind a good passing game costs more than the same
+        # change on a team whose passing was already poor
+        gap = max(0.0, (s - b) / 100.0 * QB_OUT_SCALE)
+        fresh = _BACKUP_GAMES.get(team, 0) < QB_FRESH_GAMES
+        d = max(0.0, QB_OUT_BASE + (QB_OUT_EARLY if fresh else 0.0) + QB_OUT_GAP * gap
+                + QB_OUT_ENV * team_pass_level(team))
         if d > 0.1:
             pen += d; who.append(f"{next((n for g, n in qs if g == reg), 'QB1')} (QB)")
     # skill starters out → net loss after a ~65% replacement recovers most of the share.

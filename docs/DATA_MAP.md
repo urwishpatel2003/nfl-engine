@@ -1,0 +1,108 @@
+# Data map — what we collect, what the model reads, what has been tested
+
+Written 2026-11-11 after the owner's challenge: *"All this data and we are just not making use of
+it. The model should understand what data feeds into what and how it can be combined."* Keep it
+current: when a source is added, a signal wired or a test run, update the matching table.
+`python screen_features.py` regenerates the screen at the bottom.
+
+## 1. Sources that reach a game prediction
+
+| Source (data/raw unless noted) | What it becomes | Where it enters |
+|---|---|---|
+| `pbp_<season>.parquet` (72 columns, 2019+) | opponent-adjusted pass / rush EPA per play on offence and defence; EPA lost to sacks; pass success rate; quarterback efficiency over five seasons; team passing level; who the regular quarterback is and how many games he has missed; pace and pass rate; field-goal make rate | `ml/adjust` → `ml/current` → `ml/matchup_engine.team_units` (the 45% results half); `ml/squad._qb_value_table`; `ml/projections` (QB charge) |
+| `schedules.parquet` | scores (points for / against, K blend), closing and current lines, venue, rest, kickoff | results blend, per-team home field, the margin calibration (market scale), market-anchored total, picks and grading |
+| `injuries`, `depth_2026_current`, `rosters_2026`, `data/processed/availability_overrides.json` | who is out | quarterback charge, skill-player charges, unit injury deltas |
+| `snap_counts`, `seasonal_stats`, `player_stats`, `rosters_seasonal`, `pfr_defense`, `pfr_passing` | player production and playing time | the stats side (20%) of the roster-talent units, depth-chart ratings, box-score projections |
+| `data/processed/pff_grades*.parquet`, `pff_season_*.parquet` (licensed, local + deploy only) | PFF grades of the men who play, snap-weighted, blended toward last season | the PFF side (80%) of the roster-talent units (55% of the raw margin) |
+| `data/processed/pff_scheme_*.parquet` | man / zone rates and receiver splits | coverage clash, at most 0.5 points |
+| `data/processed/pff_trend_teams.parquet` | week-to-week PFF trend | `ml/trend`, at most 1.5 points, the week after a pull |
+| `data/processed/coaching_scores.parquet` | multi-year coaching score | coaching unit |
+| `weather_forecast.parquet` | kickoff forecast | passing props and the box score (the total is market-anchored) |
+| `data/processed/line_overrides.json` | pinned contest lines | what the picks are graded against |
+
+## 2. Shown on the dashboard, not in the number
+
+| Source | Shown as | Why it is not in the number |
+|---|---|---|
+| `pfr_rushing`, `participation`, `espn_winrates*`, `ftn_data` → `line_metrics.parquet` | Trenches card, League Stats line columns | predicts margins but is priced by the line and adds nothing to our prediction (`ml/line --backtest`) |
+| PFF true-pass-set grades | Trenches card, "Pass set" column | same family, display |
+| `pff_trend_players.parquet` | players trending up / down | recovered single-week grades are approximations |
+| `situational_stats`, `team_styles` | profiles, trends, style labels | descriptive |
+
+## 3. Collected, and read by nothing in the runtime model
+
+| Source | Seasons | Screened? |
+|---|---|---|
+| `ngs_passing / rushing / receiving` (tracking: time to throw, aggressiveness, completion over expected, rush yards over expected, separation, cushion, YAC over expected) | 2021-25 | yes, `screen_features.py` (`o_/d_ngs_*`) |
+| `ftn_data` (charting: play action, motion, screens, RPO, out of pocket, interception-worthy, catchable, contested, drops, QB-fault sacks, blitzers) | 2022-25 | yes (`*_rate`, `play_action_epa`, `motion_epa`), on the seasons it covers |
+| `pfr_passing / rushing / defense / receiving` charting (bad throws, drops, hurries, hits, yards before / after contact, broken and missed tackles) | 2019/21-26 | yes (`o_/d_bad_throw_rate`, `yards_before_contact`, `missed_tackle_rate`, …) |
+| `participation` pressure flag, time to throw, pass rushers, box count | 2016-25 (ended) | yes (`pressure_rate`, `clean_epa`, `blitz_*`, `box_count`) |
+| `officials` | 2021-25 | no — crew effects are a penalty story, and penalty EPA tested as noise |
+| `qbr` | 2021-23 | no — stale after 2023 |
+| `kicking_stats` | 2021-24 | no — 57 rows; field goals are screened from play-by-play instead |
+| `combine` | 2000-26 | no — draft-capital prior already used for young quarterbacks |
+| `weather.parquet` archive | 2021-25 | used once, for the wind / rain pass multipliers |
+
+## 4. What has been tested, and the verdict
+
+| Idea | Evidence | Verdict |
+|---|---|---|
+| Home field 2.0 → 1.5 | board +0.77 ± 0.27 home vs the line; 1.5 free on 2021-25 | wired 2026-11-10 |
+| Home field 0 | +0.10 ± 0.05 worse on 2021-25; weak first halves do not persist | rejected |
+| Margin scale ("compression") | board sd / line sd 0.97 | no change |
+| Results blend K = 3 from week 10 | −0.019 ± 0.017 on weeks 10-18 | wired 2026-11-10 (owner's call) |
+| Per-game recency decay | −0.033 ± 0.028, one season | not wired |
+| PFF week-to-week trend | t +1.5 on 25 games | wired 2026-11-10 on the owner's call; graded weekly with / without |
+| Backup quarterback: more in the first two games | line 2.6-2.9 vs our 1.8 | wired 2026-11-10 |
+| Backup quarterback: the team's passing level | +6.7 ± 1.9 pts per 1.0 EPA/dropback (market), calibration by thirds | wired 2026-11-11 (modest: MAE −0.06 to −0.09 ± 0.05) |
+| Quarterback split into clean-pocket / pressure | no better than the percentile gap | not wired |
+| A backup's own form this season | slope +2.3 ± 10.9 | not wired |
+| Pass defence at half weight | −0.038 ± 0.011 | wired 2026-11-11 |
+| Sack avoidance term | −0.026 ± 0.012 | wired 2026-11-11 |
+| Offence pass success rate term | −0.036 ± 0.010 at 0.4, a further −0.014 ± 0.005 at 0.6, every season | wired 2026-11-11 at 0.6 |
+| Offence sack RATE on top of sack EPA | −0.016 ± 0.011 | not wired |
+| Defence interception rate | −0.007 ± 0.006 | not wired |
+| Defence success rate allowed | +0.012 ± 0.007 worse | rejected |
+| Rush weights up or down | flat | no change |
+| Stripping turnover / 4th-down / kicking luck from results | +0.005 ± 0.031 | rejected |
+| Momentum (last three games vs season) | t +0.9 | rejected |
+| Penalty EPA | t −0.34 | rejected |
+| Situational factors (division, travel, rest, weather, desperation) | only wind on totals is stable | rejected |
+| Trenches (line-play EPA, win rates) | priced by the line | display only |
+| Season-only model (drop last season) | 54% vs 59% ATS, MAE +0.26 | rejected |
+
+## 5. The screen — every statistic we can build, against today's inputs
+
+`python screen_features.py` (walk-forward 2021 → last completed season, leave-one-season-out;
+each candidate added alone to the results inputs the engine uses). Last run: **228 candidates,
+0 clear the bar** (better by 2.5 standard errors and in 4+ seasons). The most helpful:
+
+| Candidate | Δ error ± se | z | seasons better | coefficient t |
+|---|---|---|---|---|
+| `o_sack_rate` | -0.088 ± 0.041 | -2.2 | 4 | -4.3 |
+| `o_short_yardage_conv` | -0.013 ± 0.007 | -1.9 | 5 | -0.6 |
+| `d_turnover_rate` | -0.042 ± 0.025 | -1.7 | 4 | +2.7 |
+| `o_early_down_success` | -0.014 ± 0.009 | -1.6 | 5 | +0.9 |
+| `d_int_rate` | -0.051 ± 0.032 | -1.6 | 4 | +3.4 |
+| `d_created_reception_rate` (partial seasons) | -0.044 ± 0.031 | -1.4 | 4 | +3.3 |
+| `o_fourth_go_rate` | -0.009 ± 0.007 | -1.3 | 5 | +0.6 |
+| `o_ngs_yac_over_expected` (partial seasons) | -0.037 ± 0.030 | -1.3 | 4 | +3.1 |
+| `o_clean_epa` | -0.027 ± 0.021 | -1.2 | 4 | +2.2 |
+| `d_turnover_epa` | -0.026 ± 0.021 | -1.2 | 4 | -2.2 |
+| `d_pass_rate` | -0.009 ± 0.007 | -1.2 | 3 | -0.7 |
+| `o_pressured_epa` | -0.037 ± 0.033 | -1.1 | 4 | -3.4 |
+| `d_ngs_ryoe` (partial seasons) | -0.011 ± 0.011 | -0.9 | 3 | -1.1 |
+| `o_ftn_pass_rushers` (partial seasons) | -0.004 ± 0.004 | -0.9 | 3 | -0.4 |
+
+Read `o_` as the team's offence and `d_` as what its defence allowed. With this many candidates
+about three reach |z| > 2 by luck, so a single row is a lead, not a finding: price it on the
+engine replica first (the pass-success term is the worked example), then on the frozen ledger.
+
+## 6. How a signal gets into the model
+
+1. **Screen** — `screen_features.py`: does it add anything beyond today's inputs, in every season?
+2. **Engine replica** — a week-by-week copy of the unit it would change (scratchpad
+   `unit_weights.py` pattern): size the weight, check each season, check the current season.
+3. **Wire it visibly** — its own component in `_raw_project`, its own row in the Matchup breakdown,
+   stored in the ledger components.
+4. **Keep grading it** — the frozen ledger re-prices the pieces every week (Model record page).

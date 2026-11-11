@@ -72,7 +72,7 @@ TALENT_GRID = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85]
 CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # CAL_MARGIN's current value is read off the rows (0.80 as fitted)
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
-_UNIT_KEYS = ("base", "pass", "sack", "rush", "st", "coaching")   # "sack" since 2026-11-11 (W_SACK)
+_UNIT_KEYS = ("base", "pass", "sack", "success", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
 _REST_KEYS = ("injuries", "scheme", "context", "trend")   # carried whole; "trend" since 2026-11-10 (ml/trend.py)
 
 

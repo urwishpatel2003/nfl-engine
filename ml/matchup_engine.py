@@ -184,9 +184,27 @@ def _continuity() -> pd.DataFrame:
 # pass defence 0) — the roster-talent half of z_def_pass could not be replayed, so the cut is
 # deliberately partial. Idea from PFF's weekly data review (sack / negative-outcome charts).
 # Injury deltas on the pass defence keep the full 0.8: that layer was tuned under it.
+#
+# W_PASS_SUCCESS (2026-11-11, same day): the offence's pass SUCCESS RATE as its own term. It came
+# out of a screen of 150 candidate statistics built from six seasons of play-by-play and the
+# pressure flags (screen_features.py: each added alone to these inputs, leave-one-season-out).
+# Nothing cleared a strict bar on its own in that wide screen; the offence's success rates were
+# the one family that helped in every season, so it was priced here on the engine replica, on
+# top of the 0.4 / 0.4 above: + 0.4 x z(pass success) MAE -0.036 +/- 0.010 (better in all five
+# seasons: -0.048 -0.041 -0.042 -0.038 -0.009), + 0.8 -0.061 +/- 0.019; 2026 weeks 1-9 neutral.
+# EPA per play is driven by a few big plays; success rate is how often the offence stays on
+# schedule, and it carries what EPA leaves out. The DEFENCE's success rate allowed measured
+# +0.012 +/- 0.007 (worse) and is not used.
+# Weight: with the term in, 0.6 against 0.4 is a further -0.014 +/- 0.005 and 0.8 a further
+# -0.025 +/- 0.009, each in all five seasons; 0.6 is taken (the z it multiplies is already
+# scaled by the performance weight, ~0.75 at mid-season, so the effective weight is ~0.45).
+# The same pass priced the two other leads of the wide screen and left them out: the offence's
+# sack RATE on top of sack EPA (-0.016 +/- 0.011) and the defence's interception rate
+# (-0.007 +/- 0.006).
 W_PASS_OFF = 0.8
 W_PASS_DEF = 0.4
 W_SACK = 0.4
+W_PASS_SUCCESS = 0.6
 
 
 def team_units() -> pd.DataFrame:
@@ -211,6 +229,8 @@ def team_units() -> pd.DataFrame:
             "off_rush": ru.groupby("posteam")["epa"].mean(),
             "def_pass": pa.groupby("defteam")["epa"].mean(),      # allowed (lower=better)
             "def_rush": ru.groupby("defteam")["epa"].mean()}
+    if "success" in pa.columns:                                   # share of pass plays that stay on schedule
+        _raw["off_psucc"] = pa[pa["success"].notna()].groupby("posteam")["success"].mean()
     if "sack" in pa.columns:                                      # EPA per pass play lost to sacks (higher = fewer)
         _raw["off_sack"] = pa.assign(v=np.where(pa["sack"].fillna(0) == 1, pa["epa"], 0.0)).groupby("posteam")["v"].mean()
     for col, rawvals in _raw.items():
@@ -271,6 +291,7 @@ def team_units() -> pd.DataFrame:
     for col in ["off_pass", "off_rush", "def_pass", "def_rush", "st", "coaching"]:
         u[f"z25_{col}"] = _z(u[col])
     u["z25_off_sack"] = _z(u["off_sack"]) if "off_sack" in u.columns else 0.0
+    u["z25_off_psucc"] = _z(u["off_psucc"]) if "off_psucc" in u.columns else 0.0
 
     # ── blend: majority 2026 roster talent, 2025 weighted by unit continuity ──
     tal = _squad_zunits().reindex(u.index).fillna(0.0)
@@ -293,6 +314,7 @@ def team_units() -> pd.DataFrame:
     # sack avoidance has no roster-talent counterpart: the results z at the same performance
     # weight as the other units, nothing in its place for the rest
     u["z_off_sack"] = w_off * u["z25_off_sack"]
+    u["z_off_psucc"] = w_off * u["z25_off_psucc"]      # pass success rate: results only, like sack avoidance
     u["z_st"] = u["z25_st"]                          # ST has high continuity (kickers)
     u["z_coaching"] = tal["t_coach"]                 # coaching already multi-year in squad
 
@@ -353,6 +375,7 @@ def _raw_project(home: str, away: str, neutral: bool = False, unit_adj: dict = N
             "pass": float(W_PASS_OFF * uz(off, "z_off_pass") + W_PASS_DEF * float(u.loc[deff, "z_def_pass"])
                           + W_PASS_OFF * (uz(deff, "z_def_pass") - float(u.loc[deff, "z_def_pass"]))),
             "sack": float(W_SACK * float(u.loc[off, "z_off_sack"])) if "z_off_sack" in u.columns else 0.0,
+            "success": float(W_PASS_SUCCESS * float(u.loc[off, "z_off_psucc"])) if "z_off_psucc" in u.columns else 0.0,
             "rush": float(0.8 * 0.6 * (uz(off, "z_off_rush") + uz(deff, "z_def_rush"))),
             "st": float(u.loc[off, "st"]),
             "coaching": float(0.4 * u.loc[off, "z_coaching"]),
@@ -367,7 +390,7 @@ def _raw_project(home: str, away: str, neutral: bool = False, unit_adj: dict = N
     # home-positive pieces of the RAW margin: roster talent (its own HFA held out) and the
     # unit-matchup phases (HFA held out of them too) — HFA is reported once, as itself
     parts = {"roster": 0.55 * (roster["pred_margin"] - hfa),
-             **{k: 0.45 * (ph_parts[k] - pa_parts[k]) for k in ("base", "pass", "sack", "rush", "st", "coaching")},
+             **{k: 0.45 * (ph_parts[k] - pa_parts[k]) for k in ("base", "pass", "sack", "success", "rush", "st", "coaching")},
              "hfa": hfa}
     return {"raw_margin": raw_margin, "hfa": hfa, "total": total, "u": u, "parts": parts}
 

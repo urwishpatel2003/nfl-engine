@@ -38,7 +38,7 @@ LAMBDA_PLAYS = 40
 
 
 def adjusted_unit_epa(season: int, iters: int = 15) -> dict:
-    """{team: {off_pass, off_rush, def_pass, def_rush, off_all, def_all, off_sack, def_sack}} opponent-adjusted
+    """{team: {off_pass, off_rush, def_pass, def_rush, off_all, def_all, off_sack, def_sack, off_psucc, def_psucc}} opponent-adjusted
     EPA/play (ridge-regularised alternating least squares, see LAMBDA_PLAYS). `*_all` is the
     same fit over every pass AND run play — the team's overall EPA/play, which weights the
     phases by how often the team actually ran each (the mean of the two splits would not),
@@ -60,6 +60,12 @@ def adjusted_unit_epa(season: int, iters: int = 15) -> dict:
         # fitted rating is points per pass play given up to sacks — off_sack + = an offence
         # that avoids them, def_sack − = a defence that gets them (ml/matchup_engine W_SACK)
         kinds.append(("sack", pass_plays.assign(epa=np.where(pass_plays["sack"].fillna(0) == 1, pass_plays["epa"], 0.0))))
+    if "success" in d.columns:
+        # "psucc": pass SUCCESS RATE (1 when the play kept the offence on schedule, 0 when not),
+        # fitted exactly like EPA — off_psucc + = an offence that stays on schedule through the
+        # air (ml/matchup_engine W_PASS_SUCCESS)
+        ps = pass_plays[pass_plays["success"].notna()]
+        kinds.append(("psucc", ps.assign(epa=ps["success"].astype(float))))
     for kind, sub in kinds:
         if sub.empty:
             continue

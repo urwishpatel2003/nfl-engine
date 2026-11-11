@@ -171,6 +171,17 @@ first two games the flat 7 charged 1.8 pts where the closing line charged 2.6-2.
 5.1-5.5; from the third game on the line charges 0.7-0.9 against our 1.5 (the team's own results
 carry the backup by then), so the late rate was NOT raised. 10/7 vs flat 7: MAE vs the line 3.261
 → 3.237, bias vs the result +0.34 → +0.04.
+Since 2026-11-11 the charge also reads the TEAM AROUND HIM: charge = max(0, `QB_OUT_BASE` 1.0 +
+`QB_OUT_EARLY` 1.5 in the first two games + `QB_OUT_GAP` 0.6 x the percentile-gap charge +
+`QB_OUT_ENV` 8 x `team_pass_level`), the last being the team's EPA per dropback above the league
+(this season blended with last by g/(g+K)). On the same 391 backup starts, with regular-quarterback
+games as the control line (scratchpad `qb_env_control.py`, `qb_rule.py`): a change costs ~1.6 even
+at zero rating gap, the gap is worth about half of what was charged, and each 0.10 of team passing
+level adds ~0.7 (market 6.7 ± 1.9 per 1.0; result 8.6 ± 6.6). Old charge / market / result by
+thirds of passing level: 2.95 / 4.15 / 3.94, 1.86 / 1.93 / 3.17, 1.48 / 1.28 / 0.93. Out-of-sample
+gain is modest (MAE −0.057 ± 0.050 vs the market, −0.086 ± 0.050 vs the result). Splitting the
+quarterback into clean-pocket efficiency and pressure rate did not beat the percentile gap; for
+movers 2019-25 EPA per dropback follows the quarterback 0.39 and stays with the team 0.53.
 
 ## PFF week-to-week movement (a margin term since 2026-11-10)
 
@@ -219,6 +230,23 @@ pts on average, 0.5 at most. The idea came from PFF's weekly data review (all 23
 2026-11-11; everything else in it is the same play-by-play we already use, and stripping
 turnover / fourth-down / kicking luck out of results did NOT improve next-game prediction —
 scratchpad `luck.py` — so the Scoring baseline stays on raw points).
+
+## Finding signals: the data map and the screen (2026-11-11)
+
+The owner should not have to supply the modelling ideas ("all this data and we are just not making
+use of it"). Two standing tools: `docs/DATA_MAP.md` — every source, what reads it, whether it
+reaches a prediction, and the log of everything tested with its verdict (UPDATE IT when a source,
+signal or test is added) — and `python screen_features.py`, which builds ~230 candidate team
+statistics from full play-by-play (cached in the system temp folder, not the repo), the pressure
+flags, FTN charting, NGS tracking and PFR charting, and adds each alone to the results inputs the
+engine uses (`BASELINE` in the script — add a signal's screen name there when it is wired).
+Walk-forward, leave-one-season-out. Bar: better by 2.5 standard errors and in 4+ seasons, or a
+family that helps every season; then price it on an engine replica before wiring. First run: no
+single candidate cleared the bar; the offence's success rates were the one family helping in
+every season and became `W_PASS_SUCCESS` (0.6 x the offence's opponent-adjusted pass success
+rate, its own "On-schedule passing" row; −0.036 ± 0.010 at 0.4 and a further −0.014 ± 0.005 at
+0.6, all five seasons). Priced and left out: sack rate on top of sack EPA, defensive interception
+rate, defensive success rate (worse). Nothing in the tracking / charting sources cleared.
 
 ## Calibration (report only)
 
