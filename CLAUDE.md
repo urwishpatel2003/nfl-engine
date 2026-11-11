@@ -201,6 +201,25 @@ top-5 strip, a "Model pts" column on the PFF page. The standing check is on Mode
 week. If that does not favour it over a real sample, set `TREND_PTS = 0.0`. The weekly pull now
 ends with `python pff_trend.py` before `railway up`, or the term is silent that week.
 
+## Unit-phase passing weights (2026-11-11)
+
+`ml/matchup_engine._raw_project`: pass offence z at `W_PASS_OFF` 0.8, pass DEFENCE z at
+`W_PASS_DEF` 0.4 (was 0.8), plus a new piece `sack` = `W_SACK` 0.4 x `z_off_sack` — the points
+per pass play an offence loses to sacks, opponent-adjusted (`ml/adjust` kind "sack", blended by
+`ml/current.adjusted_units`, scaled by the same performance weight as the other units; no
+roster-talent counterpart). Its own row in the Matchup breakdown ("Sack avoidance") and its own
+component in the ledger. Injury deltas on the pass defence keep 0.8. Measured on a week-by-week
+replica of the RESULTS half of the units (scratchpad `unit_weights.py`, 1,359 games 2021-25,
+leave-one-season-out, same two free numbers for every candidate): pass defence 0.4 −0.038 ±
+0.011 MAE, sack term 0.4 −0.026 ± 0.012, both −0.060 ± 0.018 (better 2021-24, +0.009 in 2025);
+2026 weeks 1-9 −0.022 ± 0.064. A free fit puts pass defence at 0.29x pass offence and the sacks
+a DEFENCE gets at nothing; rush weights measured flat. The talent half of `z_def_pass` could not
+be replayed, which is why the cut stops at 0.4 and not at the fitted optimum. Week 10 moved 0.16
+pts on average, 0.5 at most. The idea came from PFF's weekly data review (all 23 charts read
+2026-11-11; everything else in it is the same play-by-play we already use, and stripping
+turnover / fourth-down / kicking luck out of results did NOT improve next-game prediction —
+scratchpad `luck.py` — so the Scoring baseline stays on raw points).
+
 ## Calibration (report only)
 
 **The results blend is two-part since 2026-11-10** (`ml/current.k_games()`): `K_GAMES` 4 for the

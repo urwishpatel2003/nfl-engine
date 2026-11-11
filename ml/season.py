@@ -51,14 +51,15 @@ def _win_prob_fn():
     """Returns wp(home, away) using the matchup-engine margin computed inline off cached
     ratings/units — identical to project_game but O(1) per game."""
     from ml.squad import squad_ratings, SPREAD_SCALE, HFA
-    from ml.matchup_engine import team_units, MARGIN_CALIBRATION
+    from ml.matchup_engine import team_units, MARGIN_CALIBRATION, W_PASS_OFF, W_PASS_DEF, W_SACK
     out, _ = squad_ratings()
     r = out.set_index("team")["rating"]
     u = team_units()
 
     def phase(off, deff, sign):
         base = 0.5 * u.loc[off, "pf"] + 0.5 * u.loc[deff, "pa"]
-        nudge = 0.8 * ((u.loc[off, "z_off_pass"] + u.loc[deff, "z_def_pass"]) +
+        nudge = (W_PASS_OFF * u.loc[off, "z_off_pass"] + W_PASS_DEF * u.loc[deff, "z_def_pass"]
+                 + (W_SACK * u.loc[off, "z_off_sack"] if "z_off_sack" in u.columns else 0.0)) + 0.8 * (
                        0.6 * (u.loc[off, "z_off_rush"] + u.loc[deff, "z_def_rush"]))
         return float(base + nudge + u.loc[off, "st"] + 0.4 * u.loc[off, "z_coaching"] + sign * HFA / 2)   # as _raw_project: half each side
 
