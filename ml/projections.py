@@ -647,6 +647,15 @@ def _distribute(team: str, team_pa: float, team_ra: float, off_tds: float, prof:
     return {"qb": qb_line, "rush": rush_lines, "rec": rec_lines}
 
 
+def _qb_name(gsis_id: str) -> str:
+    """A quarterback's name from any team's depth chart (he may have just left this one)."""
+    for qs in _depth_qbs().values():
+        for g, n in qs:
+            if g == gsis_id:
+                return n
+    return "QB1"
+
+
 def injury_impact(team: str, unavail: set = None) -> dict:
     """Points penalty for a team's ruled-out contributors (drives the spread). QB dominates;
     skill players give a smaller, capped hit since a replacement recovers most of the usage."""
@@ -668,7 +677,15 @@ def injury_impact(team: str, unavail: set = None) -> dict:
     qbp = _qb_value_table().rank(pct=True) * 100
     qs = _depth_qbs().get(team, [])
     reg = regular_qbs().get(team)
-    if reg and reg in unavail:
+    # GONE counts as out. The regular is the man with the most starts in this team's play-by-play;
+    # after a trade (or a release) he is neither injured nor on this team's depth chart, and the
+    # team's season-to-date results are still his. Cousins, nine starts for the Raiders, traded to
+    # the Vikings on 2026-11-10: the Raiders were charged nothing until this rule; Brissett to
+    # Baltimore left Arizona the same way. The chart is the live nflverse snapshot the roster
+    # rebuild already trusts for team assignments (IR'd players stay listed at the bottom of
+    # their own team's chart, so an injured regular is not mistaken for a departed one).
+    gone = bool(reg) and bool(qs) and reg not in {g for g, _ in qs}
+    if reg and (reg in unavail or gone):
         s = float(qbp.get(reg, 60.0))
         # Best available backup, walking the chart. A backup with no multi-year EPA defaults to
         # the 40th percentile (measured better than a 10th-pct replacement default, see above),
@@ -697,7 +714,7 @@ def injury_impact(team: str, unavail: set = None) -> dict:
         d = max(0.0, QB_OUT_BASE + (QB_OUT_EARLY if fresh else 0.0) + QB_OUT_GAP * gap
                 + QB_OUT_ENV * team_pass_level(team))
         if d > 0.1:
-            pen += d; who.append(f"{next((n for g, n in qs if g == reg), 'QB1')} (QB)")
+            pen += d; who.append(f"{next((n for g, n in qs if g == reg), None) or _qb_name(reg)} (QB{', traded' if gone else ''})")
     # skill starters out → net loss after a ~65% replacement recovers most of the share.
     # Only the top two on the CURRENT depth chart count: usage is last season's and travels
     # with the player, so a back who carried 9/g elsewhere and now sits 4th on this chart

@@ -183,6 +183,22 @@ gain is modest (MAE −0.057 ± 0.050 vs the market, −0.086 ± 0.050 vs the re
 quarterback into clean-pocket efficiency and pressure rate did not beat the percentile gap; for
 movers 2019-25 EPA per dropback follows the quarterback 0.39 and stays with the team 0.53.
 
+**Trades.** A traded player moves in the model through three feeds, in this order of freshness:
+the live nflverse DEPTH CHART (same-day; the roster rebuild and every quarterback rule read it),
+the PFF roster pull (re-pull the four roster calls and run `pff_assemble.py` WITHOUT `--week`
+after a deadline — the talent units then count him for his new team by his season snaps), and the
+nflverse seasonal roster file (lagged several of the 2026-11-10 deals by a day or more). A REGULAR
+QUARTERBACK WHO IS GONE COUNTS AS OUT (`injury_impact`, since 2026-11-11): the regular is the man
+with the most starts in the team's play-by-play, and after a trade he is neither injured nor on
+its chart — the Raiders were charged nothing for Cousins (nine starts, to the Vikings) until this
+rule; the label reads "(QB, traded)". Check after wiring: Seahawks at Raiders went from SEA by 4.0
+to SEA by 6.5 while the line went −3.5 → −6.5. KNOWN GAP: for a non-quarterback the results half
+(45%) of the old team still carries him and the new team's does not until games accumulate — the
+talent half moves at once. The 2026 deadline: Cousins LV→MIN, Brissett ARI→BAL, Simmons TEN→CHI,
+Nelson IND→SEA, Buckner and Allen IND→SF, Downs IND→KC, Bates ATL→JAX, Davis PHI→JAX, Godchaux
+NO→JAX, Hooker TEN→BUF, Harrison ARI→HOU, Jurgens PHI→BAL, Neuzil ATL→BAL, Henley LAC→DEN,
+Cisco NYJ→DET, Porter PIT→DAL.
+
 ## PFF week-to-week movement (a margin term since 2026-11-10)
 
 `pff_trend.py` turns the dated snapshots in `data/processed/pff_history/` (team grades, roster
@@ -319,6 +335,13 @@ any page disagrees with the slate; run it after touching prediction routing.
   isn't found. A prediction with sparse data still returns — it doesn't error.
 - **Windows + OneDrive**: repo lives under a OneDrive path with spaces. Quote paths. Shell is
   PowerShell; a Bash tool is also available.
+- **Laptop refresh and the work network**: python's connection is reset on the larger GitHub
+  release files (play-by-play, depth charts, rosters), which silently left local data a week
+  stale on 2026-11-10. `ml/refresh._fetch_first` now retries through the system `curl`; if local
+  numbers look old, check `data/raw/depth_2026_current.parquet`'s `dt` and the max week in
+  `pbp_<season>.parquet` before trusting a local build. The server is unaffected.
+- **OneDrive file locks**: a write to a repo file can fail with `OSError: [Errno 22]` while
+  OneDrive syncs it; retry after a second (patch scripts in the scratchpad do).
 
 ## Hosting & data refresh (Railway)
 

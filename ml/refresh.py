@@ -93,7 +93,34 @@ def _fetch_first(urls: list) -> pd.DataFrame:
             return pd.read_parquet(buf)
         except Exception as e:                       # try the next candidate
             last = e
+            try:                                     # ... after one retry through curl
+                return _fetch_curl(u)
+            except Exception:
+                pass
     raise last or RuntimeError("no candidate URL succeeded")
+
+
+def _fetch_curl(u: str) -> pd.DataFrame:
+    """Same download through the system's curl. The owner's work network resets python's
+    connection on the larger GitHub release files (every laptop refresh of 2026-11-10 failed on
+    play-by-play, depth charts and rosters that way, leaving local data a week stale) while curl
+    gets them; on the server requests works and this is never reached."""
+    import shutil
+    import subprocess
+    import tempfile
+    exe = shutil.which("curl")
+    if not exe:
+        raise RuntimeError("curl not available")
+    tmp = Path(tempfile.gettempdir()) / ("nfl_refresh_" + u.rsplit("/", 1)[-1])
+    subprocess.run([exe, "-sL", "--fail", "--retry", "3", "--retry-all-errors", "-m", "300", "-o", str(tmp), u],
+                   check=True, timeout=400)
+    try:
+        return pd.read_csv(tmp, low_memory=False) if u.endswith(".csv") else pd.read_parquet(tmp)
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
 
 def _safe_to_parquet(df: pd.DataFrame, path: Path):
