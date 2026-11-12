@@ -1,5 +1,63 @@
 {
  "2026": {
+  "10": {
+   "2026_10_BUF_NYJ": {
+    "source": "circa",
+    "spread": -7.5
+   },
+   "2026_10_CAR_NO": {
+    "source": "circa",
+    "spread": 2.5
+   },
+   "2026_10_HOU_CLE": {
+    "source": "circa",
+    "spread": -4.5
+   },
+   "2026_10_JAX_TEN": {
+    "source": "circa",
+    "spread": -10.5
+   },
+   "2026_10_KC_ATL": {
+    "source": "circa",
+    "spread": -3.5
+   },
+   "2026_10_LAC_BAL": {
+    "source": "circa",
+    "spread": 4.5
+   },
+   "2026_10_LA_ARI": {
+    "source": "circa",
+    "spread": -9.5
+   },
+   "2026_10_MIA_IND": {
+    "source": "circa",
+    "spread": 3.5
+   },
+   "2026_10_MIN_GB": {
+    "source": "circa",
+    "spread": 3.0
+   },
+   "2026_10_NE_DET": {
+    "source": "circa",
+    "spread": 3.0
+   },
+   "2026_10_PIT_CIN": {
+    "source": "circa",
+    "spread": 3.5
+   },
+   "2026_10_SEA_LV": {
+    "source": "circa",
+    "spread": -6.5
+   },
+   "2026_10_SF_DAL": {
+    "source": "circa",
+    "spread": -4.0
+   },
+   "2026_10_WAS_NYG": {
+    "source": "circa",
+    "spread": 2.0
+   }
+  },
   "7": {
    "2026_07_CIN_BAL": {
     "source": "circa",
