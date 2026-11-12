@@ -212,6 +212,10 @@ LBs −0.34 vs the market); on our own 2026 board (71 games) we sat +0.81 ± 0.1
 starter ABOVE the closing line, +0.73 ± 0.23 on what was known before kickoff (80% of absences).
 The old unit deltas were worth ~0.1 a starter. On those 71 games the charge moves us toward the
 line (MAE vs closing 2.04 → 1.96); against results the gain is too small to see (−0.02 ± 0.05).
+Players are matched BY ID since 2026-11-12 (`_snap_ids`: the roster file's PFR-id crosswalk, then names) —
+the snap counts are PFR's spellings (Samuel Cosmi, Daxton Hill) and matching the depth chart on the
+spelling hid 30 starters in week 10: two injured ones went uncharged (Gardner-Johnson, Mike Jackson)
+and a namesake earned the Browns an arrival credit. A released starter is charged like a traded one.
 Snap counts are part of the availability pull (`LIGHT_FILES`) and refresh-managed on the volume.
 Own row in the Matchup breakdown with the names, 🧩 row on the slate card. Week 10 of 2026:
 margins moved 0.42 on average, 1.5 at most (Colts: three defenders out, four starters traded).

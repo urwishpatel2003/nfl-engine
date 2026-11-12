@@ -197,6 +197,56 @@ def _name_key(s) -> str:
     return "".join(t)
 
 
+def _last_key(s) -> str:
+    """Surname part of _name_key (suffixes dropped): 'Sam Cosmi' and 'Samuel Cosmi' share it."""
+    import re as _re
+    t = [w for w in _re.sub(r"[^a-z ]", "", str(s).lower().replace("-", " ")).split() if w not in _NAME_SUFFIX]
+    return t[-1] if t else ""
+
+
+def _snap_ids(sc: pd.DataFrame, dc: pd.DataFrame, season: int) -> dict:
+    """{pfr_player_id: gsis id} for everyone in this season's snap counts. The snap counts are
+    PFR's (its ids, its spellings: 'Samuel Cosmi', 'Daxton Hill', 'Patrick Surtain II'); the depth
+    chart, the injury report and the reserve list are the league's ('Sam', 'Dax', 'Pat'). Matching
+    on the spelling missed 30 starters in week 10 of 2026 — an injured one was not charged
+    (Gardner-Johnson, Mike Jackson). Order: the roster file's PFR-id crosswalk (covers ~4 in 5);
+    the exact name on one of his teams, then league-wide if unique; same surname + first initial
+    on his team, then the surname alone, each only when it names ONE man. Unresolved players keep
+    a name key ('n:…') and can still match the chart by spelling."""
+    ids = {}
+    pool = dc[["team", "player_name", "gsis_id"]].rename(columns={"gsis_id": "gid"})
+    try:
+        ros = pd.read_parquet(RAW / f"rosters_{season}.parquet", columns=["team", "player_name", "player_id", "pfr_id"])
+        ids = {str(p): str(g) for p, g in zip(ros["pfr_id"], ros["player_id"]) if pd.notna(p) and pd.notna(g)}
+        pool = pd.concat([pool, ros[["team", "player_name", "player_id"]].rename(columns={"player_id": "gid"})])
+    except Exception:
+        pass
+    pool = pool.dropna(subset=["gid", "player_name"]).copy()
+    pool["gid"] = pool["gid"].astype(str)
+    pool = pool.drop_duplicates(["team", "gid", "player_name"])
+    pool["nk"] = pool["player_name"].map(_name_key)
+    pool["last"] = pool["player_name"].map(_last_key)
+    pool["ini"] = pool["nk"].str[:1]
+    out = {}
+    who = sc.dropna(subset=["pfr_player_id"]).groupby("pfr_player_id").agg(name=("player", "first"), teams=("team", lambda x: set(x)))
+    for pid, r in who.iterrows():
+        pid = str(pid)
+        if pid in ids:
+            out[pid] = ids[pid]
+            continue
+        nk, last = _name_key(r["name"]), _last_key(r["name"])
+        mine = pool[pool["team"].isin(r["teams"])]
+        for cand in (mine[mine["nk"] == nk], pool[pool["nk"] == nk],
+                     mine[(mine["last"] == last) & (mine["ini"] == nk[:1])], mine[mine["last"] == last]):
+            g = set(cand["gid"])
+            if len(g) == 1:
+                out[pid] = g.pop()
+                break
+        else:
+            out[pid] = "n:" + nk
+    return out
+
+
 def _lineup_table() -> dict:
     """{team: {"pts", "out", "departed", "arrived"}} for the season in progress, {} before a
     team has played three games or when this season's snap counts are not on disk."""
@@ -217,22 +267,29 @@ def _lineup_table() -> dict:
         sc["grp"] = sc["position"].map(_SNAP_GROUP)
         sc = sc[sc["grp"].notna()]
         sc["pct"] = np.where(sc["grp"].isin(["OL", "SKILL"]), sc["offense_pct"], sc["defense_pct"]).astype(float)
-        sc["k"] = sc["player"].map(_name_key)
         dc = pd.read_parquet(RAW / "depth_2026_current.parquet", columns=["team", "gsis_id", "player_name", "pos_abb"])
         dc = dc[dc["pos_abb"] != "QB"].copy()
-        dc["k"] = dc["player_name"].map(_name_key)
-        chart = {t: set(x["k"]) for t, x in dc.groupby("team")}
+        # one key per MAN: his gsis id (see _snap_ids), the spelling only where no id exists
+        pid2g = _snap_ids(sc, dc, int(st["season"]))
+        sc["k"] = [pid2g.get(str(p), "n:" + _name_key(n)) for p, n in zip(sc["pfr_player_id"], sc["player"])]
+        dc["k"] = [str(g) if pd.notna(g) else "n:" + _name_key(n) for g, n in zip(dc["gsis_id"], dc["player_name"])]
+        chart = {t: set(x["k"]) | {"n:" + _name_key(n) for n in x["player_name"]} for t, x in dc.groupby("team")}
         on_team = {}
         for t, ks in chart.items():
             for k in ks:
                 on_team.setdefault(k, set()).add(t)
+        # unavailable: the same list every other layer reads (Out / Doubtful / injury DNP /
+        # reserve / pinned), by id — a starter on IR who has dropped off the chart still counts
         un = unavailable_map()
-        out_keys = {t: set(x.loc[x["gsis_id"].astype(str).isin(un), "k"]) for t, x in dc.groupby("team")}
+        released = {g for g, lab in un.items() if lab == "CUT"}
+        hurt_names = set()
         inj = current_reports()
         if not inj.empty and "team" in inj.columns:
             hurt = inj[inj["report_status"].isin(OUT_STATUSES) | inj.apply(_injury_dnp, axis=1)]
-            for t, x in hurt.groupby("team"):
-                out_keys.setdefault(t, set()).update(x["full_name"].map(_name_key))
+            hurt_names = {(t, "n:" + _name_key(n)) for t, n in zip(hurt["team"], hurt["full_name"])}
+
+        def _is_out(team, k):
+            return (k in un and k not in released) or (team, k) in hurt_names
         # each player's season share with each team he has played for: mean over ALL that
         # team's games so far (zeros included — a man gone for weeks fades as the results do)
         team_games = sc.groupby("team")["week"].nunique()
@@ -246,16 +303,20 @@ def _lineup_table() -> dict:
             rec = {"pts": 0.0, "out": [], "departed": [], "arrived": []}
             charge = 0.0
             for r in x[x["share"] >= ABSENT_MIN_SHARE].itertuples():
-                if r.k in out_keys.get(team, set()):
+                elsewhere = on_team.get(r.k, set()) - {team}
+                gone = r.k not in chart.get(team, set()) and (bool(elsewhere) or r.k in released)
+                if gone:                                   # traded away or released: results half only
+                    charge += ABSENT_PTS * RESULTS_SHARE * r.share
+                    rec["departed"].append({"name": r.name, "share": round(float(r.share), 2),
+                                            "to": sorted(elsewhere)[0] if elsewhere else "released"})
+                elif _is_out(team, r.k):
                     if r.grp != "SKILL":                   # skill players: injury_impact charges them
                         charge += ABSENT_PTS * r.share
                         rec["out"].append({"name": r.name, "share": round(float(r.share), 2)})
-                elif r.k not in chart.get(team, set()) and (on_team.get(r.k, set()) - {team}):
-                    charge += ABSENT_PTS * RESULTS_SHARE * r.share
-                    rec["departed"].append({"name": r.name, "share": round(float(r.share), 2),
-                                            "to": sorted(on_team[r.k] - {team})[0]})
             credit = 0.0
-            for k in chart.get(team, set()) - out_keys.get(team, set()):
+            for k in chart.get(team, set()):
+                if _is_out(team, k):
+                    continue
                 prev = tot[(tot["k"] == k) & (tot["team"] != team)]
                 if prev.empty:
                     continue
