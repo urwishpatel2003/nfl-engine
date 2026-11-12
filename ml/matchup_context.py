@@ -176,7 +176,12 @@ def unit_injury_deltas(team: str) -> dict:
 # ABSENT_PTS 0.4 is the market's figure less the ~0.05 the unit deltas already apply — the low
 # end of the evidence on purpose: on the 71 games it moves us toward the line (MAE vs the closing
 # line 2.04 -> 1.96) while the gain against results is too small to see there (-0.02 +/- 0.05).
-ABSENT_PTS = 0.4
+# RAISED TO 0.6 on 2026-11-12, the owner's call ("raise it to 0.6 and deploy") after the
+# Commanders-Giants card charged a team missing Payne, Kinlaw and Patrick 0.7: between the
+# market's five-season figure (0.44 +/- 0.06) and what our own 2026 board was missing against
+# the closing line (0.81 +/- 0.19; results 0.95 +/- 0.29). Not a new measurement — the frozen
+# ledger's with/without on this component is what confirms or reverses it.
+ABSENT_PTS = 0.6
 RESULTS_SHARE = 0.45          # the results half of the raw margin (ml/matchup_engine)
 ABSENT_MIN_SHARE = 0.25       # a rotation player below this is not a starter-equivalent
 ABSENT_CAP = 4.0              # most one team can be charged; ABSENT_CREDIT_CAP the most credited

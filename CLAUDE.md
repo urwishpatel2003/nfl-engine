@@ -201,9 +201,9 @@ Cisco NYJ→DET, Porter PIT→DAL.
 **Missing starters (`ml/matchup_context.lineup_absences`, component `lineup`, since 2026-11-11).**
 Each non-quarterback's share of his unit's snaps over ALL the team's games this season (PFR snap
 counts, zeros included so a long absence fades as the results absorb it; 0.25+ counts) is charged
-when he is unavailable: an injured LINEMAN or DEFENDER at `ABSENT_PTS` 0.4 x share (skill players
+when he is unavailable: an injured LINEMAN or DEFENDER at `ABSENT_PTS` 0.6 x share (skill players
 keep the usage-based charge in `injury_impact`, already ~0.4 a starter); a player TRADED AWAY at
-0.4 x `RESULTS_SHARE` 0.45 x share (only the results half still carries him); a player ACQUIRED
+0.6 x `RESULTS_SHARE` 0.45 x share (only the results half still carries him); a player ACQUIRED
 gets the mirror credit on the share he earned elsewhere, fading as his games with the new team
 accumulate. Caps 4.0 charged / 1.5 credited per team. Evidence (scratchpad `absence*.py`):
 2021-25, 687 games, per starter-equivalent missing the market takes −0.44 ± 0.06 off a
@@ -212,6 +212,9 @@ LBs −0.34 vs the market); on our own 2026 board (71 games) we sat +0.81 ± 0.1
 starter ABOVE the closing line, +0.73 ± 0.23 on what was known before kickoff (80% of absences).
 The old unit deltas were worth ~0.1 a starter. On those 71 games the charge moves us toward the
 line (MAE vs closing 2.04 → 1.96); against results the gain is too small to see (−0.02 ± 0.05).
+`ABSENT_PTS` was 0.4 (the market's figure) until 2026-11-12, when the owner raised it to 0.6 after the
+Commanders-Giants card — between the market's 0.44 and our own board's 0.81 gap, NOT a new measurement;
+week 10 then moves 0.6 on average, 2.4 at most (Colts). The frozen ledger decides whether it stays.
 Players are matched BY ID since 2026-11-12 (`_snap_ids`: the roster file's PFR-id crosswalk, then names) —
 the snap counts are PFR's spellings (Samuel Cosmi, Daxton Hill) and matching the depth chart on the
 spelling hid 30 starters in week 10: two injured ones went uncharged (Gardner-Johnson, Mike Jackson)
