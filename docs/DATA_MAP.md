@@ -67,6 +67,7 @@ current: when a source is added, a signal wired or a test run, update the matchi
 | Rush weights up or down | flat | no change |
 | Missing non-QB starters by snap share | market −0.44 ± 0.06 and result −0.95 ± 0.29 per starter (2021-25); our 2026 board +0.81 ± 0.19 above the line per missing starter | wired 2026-11-11 at 0.4, raised to 0.6 on 2026-11-12 by the owner (linemen, defenders; trades on the results half) |
 | Missing receivers / backs: stars, and two out together (scratchpad `skill_absence.py`, 687 games 2021-25) | market takes −0.28 ± 0.13 per point the live rule charges and −1.66 ± 0.66 per 100% of targets missing (rule: 2.1); a 22%+ receiver out: market −0.63 ± 0.47 vs the rule's 0.60; two 12%+ receivers out together: extra −0.23 ± 0.40; square, biggest-vs-rest, concentration and EPA-per-target quality all null, every variant worse out of sample | left as is 2026-11-12 — the rule is right for a number one and generous for secondary receivers; no compounding |
+| Scheme rules on FTN charting, silent all 2026 until the 2026-11-17 source update (scratchpad `pa_rule.py`, 534 games 2022-25) | play-action vs blitzing front: market −0.22 ± 0.22, result −0.91 ± 1.00 where the rule adds +0.8, worse in 4/4 seasons; motion vs man: market +0.53 ± 0.31 where the rule adds +0.6, no gain | play-action rule set to 0; motion rule kept |
 | Stripping turnover / 4th-down / kicking luck from results | +0.005 ± 0.031 | rejected |
 | Momentum (last three games vs season) | t +0.9 | rejected |
 | Penalty EPA | t −0.34 | rejected |

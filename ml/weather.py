@@ -199,6 +199,14 @@ def fetch_archive(seasons: list, log=print, sleep: float = 0.12) -> dict:
     df = pd.DataFrame(rows)
     # keep the old column names the measurement scripts used
     df["temp_f"], df["wind_mph"] = df["temp"], df["wind"]
+    # replace ONLY the seasons asked for: `--archive 2026` used to write a one-season file over
+    # the 2021-25 table the wind / rain multipliers were measured on (2026-11-17, restored from git)
+    if ARCHIVE.exists():
+        try:
+            old = pd.read_parquet(ARCHIVE)
+            df = pd.concat([old[~old["season"].isin(seasons)], df], ignore_index=True)
+        except Exception:
+            pass
     df.to_parquet(ARCHIVE, index=False)
     clear()
     log(f"  weather archive: {len(df)} games ({failed} failed) -> {ARCHIVE.name}")

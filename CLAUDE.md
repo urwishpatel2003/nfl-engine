@@ -334,6 +334,31 @@ cover rate of following the move and of our pick with/against it. Owner's direct
 once a season of contest weeks confirms it, rank the Circa five by contest-line-vs-market with
 the model as tiebreak and veto — not before.
 
+## Updating every source (weekly, 2026-11-17)
+
+`python -m ml.refresh --season 2026` only refreshes what the live number reads. The rest of
+`data/raw` was written once by `fetch_data.py` and went stale: on 2026-11-17 tracking (NGS)
+stopped at 2025, FTN charting had no 2026, player stats stopped at 2024. `python update_sources.py`
+is the other half (no nfl_data_py; requests then curl): NGS x3, FTN, player / seasonal stats
+(nflverse's renamed `stats_player` release mapped back to the old column names, offence rows
+only), QBR, officials, combine, player ids — each keeps its columns and earlier seasons. NOT
+`rosters_weekly`: its 2026 rows are the week-0 snapshot `roster_update.build_2026_roster` writes
+from the live depth chart on every refresh, the roster the model reads. The full weekly round:
+`ml.refresh` → `update_sources.py` → `python -m ml.weather --archive 2026` (replaces only the
+seasons named, since the same day it wiped 2021-25 and had to be restored from git) → ESPN win
+rates in the Browser pane (`fetch_espn_winrates.py`; the article's "Through Week N" stamp ran a
+week behind on 2026-11-17, pass `--through`) → the PFF pull → `pff_trend.py` → `railway up`.
+
+**A data update can switch a rule on.** `team_styles` reads FTN for play-action / motion /
+blitzer rates; with no 2026 charting those were empty, so the two scheme rules built on them
+(`ml/matchup_context._offense_vs_defense`) were silent for weeks 1-10 and would have come on
+mid-season with the update (4 of 13 week-11 games, 0.5-0.8 each). Tested before letting them
+(scratchpad `pa_rule.py`, 534 games 2022-25): play-action vs a blitzing front has the wrong sign
+(market −0.22 ± 0.22, result −0.91 ± 1.00 where the rule adds +0.8; worse in all four seasons)
+→ `PA_VS_BLITZ_PTS = 0.0`; motion vs man is in line with the market (+0.53 ± 0.31 vs +0.6) with
+no measurable gain → kept at `MOTION_VS_MAN_PTS` 0.6. After any source update, diff the board's
+components before and after (scratchpad `wk11_comp.py`) and account for every move.
+
 ## One game, one number
 
 Every page that predicts a SCHEDULED game (Schedule & Picks slate, Matchup page, the props

@@ -425,6 +425,19 @@ def _style_row(team, season=None):
 _SCHEME = None
 _SCHEME_COLS = ["play_action_rate", "motion_rate", "avg_blitzers", "qb_rush_rate",
                 "def_qb_scramble_epa_allowed"]
+# The play-action and motion rules read FTN charting through team_styles. Nobody refreshed that
+# file in 2026 (it is not part of ml.refresh), so both rates were empty and BOTH RULES WERE SILENT
+# for weeks 1-10; `update_sources.py` (2026-11-17) brought the charting in and they would have
+# switched on mid-season, moving 4 of 13 week-11 games by 0.5-0.8. Tested first (scratchpad
+# `pa_rule.py`, 534 regular-QB games 2022-25, season-to-date rates):
+#   play-action (>65th pct) vs a blitzing front (>60th): market -0.22 +/- 0.22 and result
+#     -0.91 +/- 1.00 per flag where the rule says +0.8; flagged side 72-77 against the closing
+#     line; adding it makes the prediction worse in all four seasons (+0.028 +/- 0.018 MAE).
+#     Set to 0.0 — the board keeps the behaviour it has been graded on all season.
+#   motion (>65th) vs a Man-label defence: market +0.53 +/- 0.31, result +0.43 +/- 1.43 where the
+#     rule says +0.6; no measurable gain (+0.008 +/- 0.010). Kept as designed.
+PA_VS_BLITZ_PTS = 0.0
+MOTION_VS_MAN_PTS = 0.6
 
 
 def _scheme_tables(season):
@@ -459,10 +472,10 @@ def _offense_vs_defense(off_t, def_t, tab) -> tuple:
         return tab.get(col, {}).get(t, 0.5)
     b, notes = 0.0, []
     dlabel = str(tab.get("label", {}).get(d_team, "") or "")
-    if p("play_action_rate", o_team) > 0.65 and (p("avg_blitzers", d_team) > 0.6 or "Blitz" in dlabel):
-        b += 0.8; notes.append("play-action vs aggressive front")
-    if p("motion_rate", o_team) > 0.65 and "Man" in dlabel:
-        b += 0.6; notes.append("motion vs man coverage")
+    if PA_VS_BLITZ_PTS and p("play_action_rate", o_team) > 0.65 and (p("avg_blitzers", d_team) > 0.6 or "Blitz" in dlabel):
+        b += PA_VS_BLITZ_PTS; notes.append("play-action vs aggressive front")
+    if MOTION_VS_MAN_PTS and p("motion_rate", o_team) > 0.65 and "Man" in dlabel:
+        b += MOTION_VS_MAN_PTS; notes.append("motion vs man coverage")
     # the quarterback on the field (off_t), not the coordinator's source team: mobility is
     # the player's, not the scheme's (see qb_mobility)
     if qb_mobility().get(off_t, 0.5) > 0.65:
