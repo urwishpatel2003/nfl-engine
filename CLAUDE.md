@@ -359,6 +359,37 @@ mid-season with the update (4 of 13 week-11 games, 0.5-0.8 each). Tested before 
 no measurable gain → kept at `MOTION_VS_MAN_PTS` 0.6. After any source update, diff the board's
 components before and after (scratchpad `wk11_comp.py`) and account for every move.
 
+## Self-diagnosis: the season replay (2026-11-18)
+
+`python replay_season.py --season 2026 --weeks 2 10 --weekly-rosters <roster_weekly_2026.parquet>`
+re-predicts every past week with TODAY'S code on that week's as-of inputs (a `pandas.read_parquet`
+wrapper: play-by-play / snaps / PFR before the week, scores blanked, that week's injury report,
+the depth chart of the Saturday before from the cumulative `depth_charts.parquet`, the weekly
+roster's reserve list, the newest `pff_history` snapshot older than the week) and writes
+`data/processed/replay_<season>.parquet` — one row per game with every component. ~2 minutes a
+week, one process per week; never touches the ledger or the slate cache. `python diagnose.py`
+reads it: the number vs the result and the line, whether our disagreement with the line carries
+information, each component removed in turn and its fitted weight, team-level misses.
+Not as-of (today's file): `team_styles`, coaching scores; the PFF unit reports only exist from
+week 8, so earlier weeks are flagged `pff_leak`. ~134 games is a list of SUSPECTS — confirm on the
+five-season harness before changing a number.
+
+First run (134 games, weeks 2-10): model MAE 9.78 vs the closing line's 9.36 (+0.41 ± 0.26);
+(result − line) on (model − line) slope −0.08 ± 0.34 and 64-64 against the spread — our
+disagreement with the line is noise, as on every earlier measurement; home teams ran −1.9 ± 1.1
+against BOTH model and line (a 2026 feature of results, not of the model). Roster talent and the
+scoring baseline are sized right (the line prices them at x0.90 ± 0.11 and x0.86 ± 0.21). Team
+misses are no wider than chance (4.6 vs 4.2). The one piece the model was better WITHOUT was
+`scheme` (−0.096 ± 0.066 vs the result, −0.117 ± 0.064 vs the line): the mobile-quarterback rule
+was then tested on 687 games of 2021-25, found empty and set to 0 (note at
+`MOBILE_VS_POOR_CONTAIN_PTS`); the PFF coverage clash is the other half of that loss (slope
+−3.3 ± 1.7 on 108 games) and stays at the owner's 0.5 cap until he says otherwise. Tested and
+REJECTED the same day: keeping the regular quarterback in the talent rating while his absence is
+charged (a suspected double count — the replay got worse, +0.049 ± 0.022) and fading the
+quarterback charge with games missed (391 backup starts: the market takes MORE than the rule from
+the third game on, not less). Open: the missing-starters term at 0.6 shows no gain at any size in
+the replay and the line prices it at x0.14 ± 0.43.
+
 ## One game, one number
 
 Every page that predicts a SCHEDULED game (Schedule & Picks slate, Matchup page, the props

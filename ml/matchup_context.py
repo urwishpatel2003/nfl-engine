@@ -438,6 +438,17 @@ _SCHEME_COLS = ["play_action_rate", "motion_rate", "avg_blitzers", "qb_rush_rate
 #     rule says +0.6; no measurable gain (+0.008 +/- 0.010). Kept as designed.
 PA_VS_BLITZ_PTS = 0.0
 MOTION_VS_MAN_PTS = 0.6
+# Mobile quarterback vs contain: +0.9 against a defence that gives up scramble EPA, -0.6 against
+# one that does not. Switched off 2026-11-18 after the season replay (replay_season.py +
+# diagnose.py: today's model on each past week's as-of inputs, 134 games of weeks 2-10) ranked
+# the scheme component the one piece the model was better WITHOUT (MAE vs the result -0.096 +/-
+# 0.066, vs the closing line -0.117 +/- 0.064; result-minus-line on it -2.9 +/- 1.3) and this
+# rule its most active part (56 games; -0.066 +/- 0.038 by itself). Five seasons agree there is
+# nothing in it (scratchpad `mobile_rule.py`, 687 regular-QB games 2021-25, as-of rates): market
+# -0.04 +/- 0.19 and result +0.42 +/- 0.89 per point the rule adds, no gain in MAE (+0.008 +/-
+# 0.021), the side it favours 151-136 against the closing line. The "Mobile QB" chip stays.
+MOBILE_VS_POOR_CONTAIN_PTS = 0.0      # was +0.9
+MOBILE_VS_STRONG_CONTAIN_PTS = 0.0    # was -0.6
 
 
 def _scheme_tables(season):
@@ -478,12 +489,12 @@ def _offense_vs_defense(off_t, def_t, tab) -> tuple:
         b += MOTION_VS_MAN_PTS; notes.append("motion vs man coverage")
     # the quarterback on the field (off_t), not the coordinator's source team: mobility is
     # the player's, not the scheme's (see qb_mobility)
-    if qb_mobility().get(off_t, 0.5) > 0.65:
+    if (MOBILE_VS_POOR_CONTAIN_PTS or MOBILE_VS_STRONG_CONTAIN_PTS) and qb_mobility().get(off_t, 0.5) > 0.65:
         cont = p("def_qb_scramble_epa_allowed", d_team)
-        if cont > 0.65:
-            b += 0.9; notes.append("mobile QB vs poor contain")
-        elif cont < 0.35:
-            b -= 0.6; notes.append("mobile QB vs strong contain")
+        if cont > 0.65 and MOBILE_VS_POOR_CONTAIN_PTS:
+            b += MOBILE_VS_POOR_CONTAIN_PTS; notes.append("mobile QB vs poor contain")
+        elif cont < 0.35 and MOBILE_VS_STRONG_CONTAIN_PTS:
+            b += MOBILE_VS_STRONG_CONTAIN_PTS; notes.append("mobile QB vs strong contain")
     b *= o_conf * (0.5 + 0.5 * d_conf)                 # dampen for new-coordinator uncertainty
     if o_team != off_t:
         notes.append(f"new OC — scheme modeled on {o_team}")
