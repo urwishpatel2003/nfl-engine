@@ -224,8 +224,19 @@ TICKER_BATCH = 20                # ?tickers= takes a comma-separated list
 
 
 def market(ticker: str) -> dict:
-    """One market by ticker. Public data, so no signature is needed. Cached."""
-    return markets_by_ticker([ticker]).get(str(ticker), {})
+    """
+    One market by ticker, read FRESH. Public data, so no signature is needed.
+
+    Deliberately NOT cached. This is what kalshi_order.verify_market re-reads
+    before an order is sent, and the whole point of that re-read is that the
+    book moves between building a ticket and confirming it. Serving it from a
+    cache would validate a real order against a stale price — the exact failure
+    the drift guard exists to catch.
+
+    Name lookups for the REPORT go through markets_by_ticker(), which is cached
+    and batched. Those are cosmetic; this one is not.
+    """
+    return (_get(f"/markets/{ticker}", auth=False).get("market") or {})
 
 
 def markets_by_ticker(tickers) -> dict:

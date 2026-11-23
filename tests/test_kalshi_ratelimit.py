@@ -72,8 +72,11 @@ before = len(calls)
 again = kalshi.markets_by_ticker(TICKERS)
 check("served entirely from cache", len(calls) == before, f"{len(calls) - before} new calls")
 check("and returns the same markets", len(again) == 60, str(len(again)))
-check("single lookups use the cache too",
-      kalshi.market(TICKERS[0]).get("ticker") == TICKERS[0] and len(calls) == before)
+# A single lookup on the REPORTING path is cached; kalshi.market() is not
+# (section 6) - that one feeds the order path and must stay fresh.
+check("a single reporting lookup uses the cache",
+      kalshi.markets_by_ticker([TICKERS[0]]).get(TICKERS[0], {}).get("ticker")
+      == TICKERS[0] and len(calls) == before)
 
 print("\n3. an unknown ticker is not re-asked every load")
 kalshi._MKT_CACHE.clear()
@@ -136,6 +139,26 @@ except kalshi.KalshiError as e:
     check("after MAX_RETRIES + 1 attempts", attempts["n"] == kalshi.MAX_RETRIES + 1,
           f"{attempts['n']}")
     check("and the status is carried", getattr(e, "status", None) == 429, str(e))
+
+print("")
+print("6. the ORDER path still reads fresh")
+# The caching must never reach kalshi_order.verify_market. It re-reads the
+# market precisely because the book moves between building a ticket and
+# confirming it; serving that from a 15-minute cache would validate a real
+# order against a stale price - the failure the drift guard exists to catch.
+kalshi._MKT_CACHE.clear()
+hits = []
+kalshi._get = lambda path, auth=True, timeout=30: (
+    hits.append(path), {"market": {"ticker": "T", "yes_ask_dollars": "0.40"}})[1]
+kalshi.market("T")
+kalshi.market("T")
+kalshi.market("T")
+check("every call goes to the API", len(hits) == 3, f"{len(hits)} requests")
+check("it uses the single-market endpoint",
+      all(h.startswith("/markets/T") for h in hits), str(hits[:2]))
+check("and never the batched one",
+      not any("tickers=" in h for h in hits), str(hits[:2]))
+check("the cache stayed empty", not kalshi._MKT_CACHE, str(kalshi._MKT_CACHE))
 
 print(f"\n{'=' * 54}")
 print(f"  {PASS} passed, {FAIL} failed")

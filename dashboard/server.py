@@ -2761,7 +2761,9 @@ def api_kalshi_report():
         t = str(ticker or "")
         if t and t not in mkts:
             try:
-                mkts[t] = kalshi.market(t) or {}
+                # Cached lookup: this is a NAME for display. kalshi.market()
+                # is the uncached one the order path needs.
+                mkts[t] = kalshi.markets_by_ticker([t]).get(t, {})
             except Exception:
                 mkts[t] = {}
         return mkts.get(t, {})
