@@ -167,23 +167,45 @@ def _sign(method: str, path: str) -> dict:
             "KALSHI-ACCESS-SIGNATURE": base64.b64encode(sig).decode()}
 
 
+# Kalshi rate-limits reads per second (Basic tier is about 10/s). A 429 is a
+# "come back in a moment", not a failure, and treating it as fatal is how a panel
+# that needed sixty lookups reported an error instead of a balance.
+RETRY_ON = (429, 500, 502, 503, 504)
+MAX_RETRIES = 4
+BACKOFF_BASE = 0.4               # seconds; 0.4, 0.8, 1.6, 3.2
+
+
 def _get(path: str, auth: bool = True, timeout: int = 30) -> dict:
-    headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
-    if auth:
-        headers.update(_sign("GET", "/trade-api/v2" + path))
-    req = urllib.request.Request(base_url() + path, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8", "replace"))
-    except urllib.error.HTTPError as e:
-        body = ""
+    last: Exception | None = None
+    for attempt in range(MAX_RETRIES + 1):
+        headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
+        if auth:
+            # Signed per attempt: the signature covers a timestamp, so a stale
+            # one from the first try would be rejected on the retry.
+            headers.update(_sign("GET", "/trade-api/v2" + path))
+        req = urllib.request.Request(base_url() + path, headers=headers)
         try:
-            body = e.read().decode("utf-8", "replace")[:200]
-        except Exception:
-            pass
-        raise KalshiError(f"HTTP {e.code}: {body}", e.code) from e
-    except Exception as e:
-        raise KalshiError(f"{type(e).__name__}: {e}") from e
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            body = ""
+            try:
+                body = e.read().decode("utf-8", "replace")[:200]
+            except Exception:
+                pass
+            last = KalshiError(f"HTTP {e.code}: {body}", e.code)
+            if e.code not in RETRY_ON or attempt == MAX_RETRIES:
+                raise last from e
+            # Honour Retry-After when the server sends one, else back off.
+            wait = BACKOFF_BASE * (2 ** attempt)
+            try:
+                wait = max(wait, float(e.headers.get("Retry-After") or 0))
+            except (TypeError, ValueError):
+                pass
+            time.sleep(min(wait, 8.0))
+        except Exception as e:
+            raise KalshiError(f"{type(e).__name__}: {e}") from e
+    raise last or KalshiError("request failed")
 
 
 def balance() -> dict:
@@ -194,9 +216,54 @@ def balance() -> dict:
             "live": live_mode()}
 
 
+# Resolved markets, shared across requests. A settled market never changes, and
+# the name lookups this serves are what made one page load fire sixty calls.
+MARKET_TTL = float(os.environ.get("KALSHI_MARKET_TTL", "900"))
+_MKT_CACHE: dict[str, tuple[float, dict]] = {}
+TICKER_BATCH = 20                # ?tickers= takes a comma-separated list
+
+
 def market(ticker: str) -> dict:
-    """One market by ticker, read fresh. Public data, so no signature is needed."""
-    return (_get(f"/markets/{ticker}", auth=False).get("market") or {})
+    """One market by ticker. Public data, so no signature is needed. Cached."""
+    return markets_by_ticker([ticker]).get(str(ticker), {})
+
+
+def markets_by_ticker(tickers) -> dict:
+    """
+    {ticker: market} for many tickers, in as few requests as possible.
+
+    `GET /markets?tickers=a,b,c` returns them all in ONE call, settled ones
+    included — verified against real KXNFLGAME markets. Asking per ticker
+    instead is what tripped the rate limit: sixty sequential requests from a
+    single page load, against a limit of roughly ten a second.
+
+    Results are cached for MARKET_TTL so a reload costs nothing.
+    """
+    want = [str(t) for t in tickers if t]
+    now = time.time()
+    out, missing = {}, []
+    for t in want:
+        hit = _MKT_CACHE.get(t)
+        if hit and now - hit[0] < MARKET_TTL:
+            out[t] = hit[1]
+        else:
+            missing.append(t)
+    for i in range(0, len(missing), TICKER_BATCH):
+        chunk = missing[i:i + TICKER_BATCH]
+        try:
+            d = _get("/markets?tickers=" + ",".join(chunk), auth=False)
+        except KalshiError:
+            continue              # a name is cosmetic; never fail the page for it
+        for m in (d.get("markets") or []):
+            tk = str(m.get("ticker") or "")
+            if tk:
+                _MKT_CACHE[tk] = (now, m)
+                out[tk] = m
+    # Remember the misses too, so an unknown ticker is not re-asked every load.
+    for t in missing:
+        if t not in out:
+            _MKT_CACHE[t] = (now, {})
+    return out
 
 
 def markets(limit: int = 200, status: str = "open",

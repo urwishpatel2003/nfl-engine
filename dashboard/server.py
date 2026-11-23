@@ -2408,6 +2408,7 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
         # talent/units weight and the calibration can be re-measured on the frozen record
         fields["components"] = dict(pred["components"])
         fields["cal"] = pred.get("calibration")
+        fields["cal_measured"] = pred.get("calibration_measured")   # what the factor would be without the override
     return fields, pred
 
 
@@ -2770,9 +2771,15 @@ def api_kalshi_report():
         return mine["labels"].get(t) or str(market_of(t).get("yes_sub_title") or market_of(t).get("title") or t)
 
     sport_of = kalshi_match.sport_of
+    # Resolve every unknown ticker in ONE batched call instead of one call each.
+    # This loop used to fire up to sixty sequential requests per page load, which
+    # is well past Kalshi's ~10/second read limit, so the panel returned "too many
+    # requests" as soon as the account had any history. Tickers the ledger already
+    # labels cost nothing - only trades made outside this app need looking up.
     seen = {str(r.get("ticker") or r.get("market_ticker") or "") for r in (raw_orders + raw_fills + raw_pos + raw_settle)}
-    for t in list(seen)[:60]:
-        name_of(t)
+    unlabelled = [t for t in seen if t and not mine["labels"].get(t)]
+    if unlabelled:
+        mkts.update(kalshi.markets_by_ticker(unlabelled))
     n = kalshi.num
     out["orders"] = [{
         "order_id": o.get("order_id"), "ticker": o.get("ticker"), "backing": name_of(o.get("ticker")),
