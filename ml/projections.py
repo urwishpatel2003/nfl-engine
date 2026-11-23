@@ -747,7 +747,7 @@ def _apply_weather(t: dict, wx: dict) -> None:
     """Bend one team's projected stat lines for the game's weather (ml.weather.pass_multipliers:
     wind and rain cut attempts, completions, yards and passing touchdowns; rushing is left
     alone — it did not move in the 2021-25 measurement). In place; records the multipliers on
-    the team dict so the box score and the props board can say why the lines are lower."""
+    the team dict so the box score can say why the lines are lower."""
     from ml.weather import pass_multipliers
     m = pass_multipliers(wx)
     t["weather"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in m.items()}

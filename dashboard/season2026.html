@@ -524,58 +524,14 @@
   .ros button{width:24px;height:24px;padding:0;background:#1b2c4a;color:#cfe0ff;border:1px solid #2f4a78;border-radius:6px;font-size:16px;line-height:1;cursor:pointer}
   .ros button:hover{border-color:var(--accent)}
   .ros .rn{width:18px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-  /* player props */
-  .pptbl{width:100%;border-collapse:collapse;font-size:13px}
-  .pptbl th{text-align:left;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;padding:7px 9px;border-bottom:1px solid var(--line)}
-  .pptbl th.r,.pptbl td.r{text-align:right;font-variant-numeric:tabular-nums}
-  .pptbl th.c,.pptbl td.c{text-align:center}
-  .pptbl td{padding:6px 9px;border-bottom:1px solid #1a2334}
-  .pptbl tr:hover td{background:#161f33}
-  .pptbl .plr{font-weight:700}
-  .pptbl .mk{color:var(--muted)}
-  .ppline{width:62px;background:var(--panel);color:var(--txt);border:1px solid #2f4a78;border-radius:6px;
-          padding:5px 7px;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}
-  .ppov{font-weight:700}.ppun{color:var(--muted)}
-  .ppodds{font-variant-numeric:tabular-nums;color:#9fc2ff;font-weight:600}
   .ppbadge{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-left:6px}
   .ppbadge.lean-o{background:#0f2a1c;color:#7fe3ad}.ppbadge.lean-u{background:#2a1620;color:#f2a1bb}
   .ppbadge.lean-n{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
-  .ppbadge.eb1{background:#13233f;color:#8fc0ff}      /* 5–9 pts: a lean */
-  .ppbadge.eb2{background:#3a2a0a;color:#fcd34d}      /* 10–19 pts: a real disagreement */
-  .ppbadge.eb3{background:#0f2a1c;color:#7fe3ad}      /* 20+ pts: the model is far from the book — check it */
-  /* props board (one <details> per game) */
   .ppgames{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-  .gcard.ptile{cursor:pointer;padding:12px}
-  .gcard.ptile .pt-body{display:none;cursor:default}
-  .gcard.ptile.open{grid-column:1 / -1;border-color:var(--accent)}
-  .gcard.ptile.open .pt-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(470px,1fr));gap:4px 18px;align-items:start;margin-top:8px}   /* wide enough that a group's table never scrolls */
-  .gcard.ptile.open .pt-foot{grid-column:1 / -1}
-  .gcard.ptile.open .gc-tms{grid-template-columns:auto auto auto;justify-content:center;gap:24px}   /* compact header when wide */
-  .gcard.ptile .pt-grp .tbl{width:100%}
-  .gcard.ptile.open .pt-more{display:none}
-  .gcard.ptile .tbl.rec td,.gcard.ptile .tbl.rec th{font-size:11.5px;padding:4px 6px}
-  .gcard.ptile .tbl tr.why td{white-space:normal;color:var(--muted);font-size:11px;padding:0 6px 7px;border-top:0;line-height:1.45}   /* the one-sentence reason under each prop */
-  .gcard.ptile .tbl tr.why .gain{color:var(--good)} .gcard.ptile .tbl tr.why .loss{color:var(--bad)}
   .only-narrow{display:none}
-  /* phones: the expanded tile is one column and each prop is a stacked card (player, then the
-     lean / model / market / edge / price as labelled inline cells, then the reason) — a
-     seven-column table forced the page to 524px and everything shrank */
   @media(max-width:640px){
     .pad{padding:10px 12px 18px}
     .only-wide{display:none} .only-narrow{display:inline}
-    .gcard.ptile.open .pt-body{grid-template-columns:1fr;gap:6px}
-    .gcard.ptile .pt-grp .tblwrap{overflow:visible}
-    .gcard.ptile .tbl.rec thead{display:none}
-    .gcard.ptile .tbl.rec,.gcard.ptile .tbl.rec tbody{display:block;width:100%}
-    .gcard.ptile .tbl.rec tr{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;padding:7px 0 0;border-top:1px solid var(--line)}
-    .gcard.ptile .tbl.rec tr.why{border-top:0;padding:0 0 7px}
-    .gcard.ptile .tbl.rec td{display:inline-block;padding:0;border:0;white-space:normal;text-align:left;font-size:12px}
-    .gcard.ptile .tbl.rec td.pr{display:none}
-    .gcard.ptile .tbl.rec td.plr{flex-basis:100%}
-    .gcard.ptile .tbl.rec td[data-l]::before{content:attr(data-l) ' ';color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.3px}
-    .gcard.ptile .tbl.rec tr.why td:first-child{display:none}
-    .gcard.ptile .tbl.rec tr.why td{flex-basis:100%;padding:0}
-    .gcard.ptile.open .gc-tms{grid-template-columns:1fr auto 1fr;gap:8px}
     .sched{grid-template-columns:1fr}
   }
   .ppgame{background:var(--panel);border:1px solid var(--line);border-radius:12px}
@@ -716,8 +672,8 @@ const NAV = [
     ['Power Rankings','#/rankings'],['Unit EPA Map','#/epa'],['League Stats','#/stats'],
     ['PFF vs Model','#/pff'],['History','#/history'],['Team Profile','#/team'],['Trends','#/trends'],['Matchup','#/matchup']]},
   // Kalshi is hidden from the nav for now (the view still answers at #/kalshi)
-  {id:'betting', label:'Betting', views:['schedule','record','kalshi','props','props_record','season'], items:[
-    ['Schedule & Picks','#/schedule'],['Model Record','#/record'],['Player Props','#/props'],['Props Record','#/props_record'],['Season & Futures','#/season']]},
+  {id:'betting', label:'Betting', views:['schedule','record','kalshi','season'], items:[
+    ['Schedule & Picks','#/schedule'],['Model Record','#/record'],['Season & Futures','#/season']]},
   // Fantasy (draft board / draft path / value vs ADP / breakouts) is hidden from the nav
   // during the season — not in use; the views still answer at #/fantasy?mode=… if needed.
 ];
@@ -749,13 +705,11 @@ async function route(){
     else if(view==='history')  await viewHistory();
     else if(view==='schedule') await viewSchedule(params);
     else if(view==='record')   await viewRecord(params);
-    else if(view==='props_record') await viewPropsRecord(params);
     else if(view==='kalshi')   await viewKalshi();
     else if(view==='team')     await viewTeam(arg || TEAMS[0].team);
     else if(view==='trends')   await viewTrends(arg || (RANKINGS[0]&&RANKINGS[0].team));
     else if(view==='matchup')  await viewMatchup(params.get('home'), params.get('away'), params.get('neutral')==='1');
     else if(view==='fantasy')  await viewFantasy(params);
-    else if(view==='props')    await viewProps(params);
     else if(view==='season')   await viewSeason(params);
     else if(view==='refresh')  await viewRefresh();
     else                       await viewRankings();
@@ -2022,7 +1976,7 @@ function mCondChips(c){
 async function viewMatchup(home, away, neutral){
   const h = home || RANKINGS[0].team;
   const a = away || RANKINGS[RANKINGS.length-1].team;
-  // Landing on a game (from the schedule, the props board, a record row) shows the
+  // Landing on a game (from the schedule or a record row) shows the
   // breakdown straight away; the team picker only appears when no game was given, or
   // behind a small "pick another matchup" link.
   const picked = !!(home && away);
@@ -2246,277 +2200,11 @@ function ftBreakouts(rows){
     <div style="overflow-x:auto"><table class="ftbl"><thead>${head}</thead><tbody>${b}</tbody></table></div>`;
 }
 
-// ── VIEW: player props ──────────────────────────────────────────────
-let PP_ROWS = [];
-// edge badge coloured by SIZE of the edge (not over/under): 10–14 pts blue, 15–24 amber, 25+ green (floor 10, 15 on rushing)
-function edgeBadge(e){ const p=Math.round((e||0)*100), c=p>=25?'eb3':p>=15?'eb2':'eb1'; return `<span class="ppbadge ${c}" style="margin:0" title="model probability minus the book's vig-free probability">+${p}%</span>`; }
+// normal CDF (unit z-scores -> percentiles on Team profile and Matchup)
 function ppErf(x){ const t=1/(1+0.3275911*Math.abs(x));
   const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
   return x>=0?y:-y; }
 function ppNormCdf(z){ return 0.5*(1+ppErf(z/Math.SQRT2)); }
-function ppPoisCdf(k,lam){ if(k<0)return 0; let s=0,term=Math.exp(-lam); for(let i=0;i<=k;i++){ if(i>0)term*=lam/i; s+=term;} return Math.min(1,s); }
-// negative binomial (receptions: variance = phi × mean): [pmf(k), cdf(k)]
-function ppNbPmfCdf(k,mean,phi){ if(k<0)return [0,0]; const m=Math.max(1e-9,mean), r=m/Math.max(1e-6,phi-1), p=m/(r+m);
-  let term=Math.pow(1-p,r), s=term; for(let i=0;i<k;i++){ term*=(i+r)/(i+1)*p; s+=term; } return [term,Math.min(1,s)]; }
-function ppOver(m,line){
-  if(m.dist==='prob') return {over:m.proj,push:0};
-  if(m.dist==='normal'){ return {over:1-ppNormCdf((line-m.proj)/Math.max(1e-6,m.sd)),push:0}; }
-  if(m.dist==='nbinom'){ const isI=Math.abs(line-Math.round(line))<1e-9, [pmf,cdf]=ppNbPmfCdf(Math.floor(line),m.lam,m.phi||1.5);
-    return {over:1-cdf,push:isI?pmf:0}; }
-  const lam=m.lam, isInt=Math.abs(line-Math.round(line))<1e-9;
-  if(isInt){ let push=Math.exp(-lam); for(let i=1;i<=line;i++)push*=lam/i; return {over:1-ppPoisCdf(line,lam),push}; }
-  return {over:1-ppPoisCdf(Math.floor(line),lam),push:0};
-}
-function ppFair(p){ p=Math.min(0.999,Math.max(0.001,p)); return p>=0.5?Math.round(-100*p/(1-p)):Math.round(100*(1-p)/p); }
-function ppAmProb(o){ return o<0 ? (-o)/((-o)+100) : 100/(o+100); }   // american odds → implied prob
-function ppOdds(o){ return (o>0?'+':'')+o; }
-function ppUpdate(i){
-  const m=PP_ROWS[i], b=m.book;
-  let line=0.5;                                    // anytime-TD rows have no input; line is ignored
-  if(m.dist!=='prob'){ const inp=document.querySelector(`.ppline[data-i="${i}"]`); if(!inp) return; line=parseFloat(inp.value); if(isNaN(line)) return; }
-  const r=ppOver(m,line), push=r.push||0, un=Math.max(0,1-r.over-push);
-  const cell=document.getElementById('pp-'+i);
-  if(m.dist==='prob'){
-    const mp=r.over; let ev='';
-    if(b&&b.yes_odds!=null){ const edge=mp-ppAmProb(b.yes_odds);
-      ev=` <span class="mk">book ${ppOdds(b.yes_odds)}</span>${edge>0.03?` <span class="ppbadge lean-o">+EV ${(edge*100).toFixed(0)}%</span>`:''}`; }
-    cell.innerHTML=`<span class="ppbadge lean-o">${Math.round(mp*100)}% score</span> <span class="ppodds">${ppOdds(ppFair(mp))}</span>${ev}`; return;
-  }
-  const op=Math.round(r.over*100), up=Math.round(un*100), overSide=op>=up, prob=overSide?r.over:un, neutral=op===up;
-  let ev='';
-  if(b&&b.over_odds!=null&&b.under_odds!=null){     // real book prices → vig-free edge + +EV flag
-    const po=ppAmProb(b.over_odds), pu=ppAmProb(b.under_odds), novig=po/(po+pu);
-    const edgeO=r.over-novig, edgeU=un-(1-novig);
-    const s = edgeO>=edgeU ? {t:'OVER',e:edgeO,c:'o'} : {t:'UNDER',e:edgeU,c:'u'};
-    ev=` <span class="mk">book O ${ppOdds(b.over_odds)} / U ${ppOdds(b.under_odds)}</span>${s.e>0.03?` <span class="ppbadge lean-${s.c}">+EV ${s.t} ${(s.e*100).toFixed(0)}%</span>`:''}`;
-  }
-  cell.innerHTML=`<span class="ppbadge lean-${neutral?'n':overSide?'o':'u'}">${neutral?'PICK':overSide?'OVER':'UNDER'} ${Math.round(prob*100)}%</span> <span class="ppodds">${ppOdds(ppFair(prob))}</span>${push>0.02?` <span class="mk" style="font-size:10px">push ${Math.round(push*100)}%</span>`:''}${ev}`;
-}
-function ppRows(players){
-  let html='';
-  players.forEach(pl=>{
-    pl.markets.forEach((m,mi)=>{
-      const idx=PP_ROWS.length; PP_ROWS.push(m);
-      const isProb=m.dist==='prob';
-      const defLine=isProb?0.5:(m.book&&m.book.line!=null?m.book.line:Math.round(m.proj*2)/2);
-      const first=mi===0;
-      const lineCell=isProb?`<td class="c mk">TD ≥ 1</td>`
-        :`<td class="c"><input class="ppline" data-i="${idx}" value="${defLine}" oninput="ppUpdate(${idx})"></td>`;
-      html+=`<tr${first?' style="border-top:2px solid #26324d"':''}>
-        <td class="plr">${first?esc(pl.name)+' <span class="mk" style="font-weight:400">'+pl.pos+'</span>':''}</td>
-        <td class="mk">${esc(m.label)}</td>
-        <td class="r"${m.book_mean!=null?` title="model ${isProb?Math.round(m.model_proj*100)+'%':m.model_proj} · market ${isProb?Math.round(m.book_mean*100)+'%':m.book_mean} · priced from the blend (weight on market ${m.anchor_w})"`:''}>${isProb?Math.round(m.proj*100)+'%':m.proj}${m.book_mean!=null?'<span class="mk">*</span>':''}</td>
-        ${lineCell}
-        <td id="pp-${idx}"></td></tr>`;
-    });
-  });
-  return html;
-}
-// The board: every game of the week from the schedule (default = current week), model props per
-// player, live book lines merged per event, and one strip of the slate's best leans — the same
-// shape as Schedule & Picks. A single custom matchup is still reachable (#/props?home=&away=).
-function ppLeanChip(x){
-  const ln = x.market==='anytime_td' ? '' : ` ${x.line}`;
-  const bk = x.book_odds!=null ? ` · book ${ppOdds(x.book_odds)}` : '';
-  return `<div class="tp" style="border-color:${x.side==='UNDER'?'#5a2a3a':'#235a3c'}" onclick="document.getElementById('ppg-${x.game_id}').open=true;document.getElementById('ppg-${x.game_id}').scrollIntoView({behavior:'smooth',block:'start'})" title="model ${Math.round(x.prob*100)}% vs vig-free book ${Math.round((x.book_prob||0)*100)}%">
-    <span class="rk" style="background:${x.side==='UNDER'?'#9f3a5a':'#1f8a55'}">${x.side==='YES'?'TD':x.side[0]}</span>
-    <b>${esc(x.player)}</b>&nbsp;<span class="mk">${x.pos} · ${x.team}</span>&nbsp;${x.side==='YES'?'anytime TD':x.side.toLowerCase()+ln+' '+esc(x.label)}
-    &nbsp;<span class="ppodds">${Math.round(x.prob*100)}%</span>${bk}&nbsp;<span class="ppbadge lean-${x.side==='UNDER'?'u':'o'}">+${(x.edge*100).toFixed(0)}%</span>
-    &nbsp;<span class="mk" style="font-size:10.5px">${x.away}@${x.home}</span></div>`;
-}
-function ppGameCard(g, lines){
-  const head=`<tr><th>Player</th><th>Market</th><th class="r">Proj</th><th class="c">${lines&&g.lines?'Book line':'Line'}</th><th>Model lean · fair odds${lines&&g.lines?' · book · +EV':''}</th></tr>`;
-  const teamBlock=(t)=>`<div class="bxs" style="font-size:12.5px;margin:12px 0 4px">${esc(META[t]?META[t].name:t)}</div>
-    <div style="overflow-x:auto"><table class="pptbl"><thead>${head}</thead><tbody>${ppRows((g.teams||{})[t]||[])}</tbody></table></div>`;
-  const pred = g.pred ? `${g.away} ${Math.round(g.pred.away)} — ${Math.round(g.pred.home)} ${g.home}` : '—';
-  const status = g.final ? `<span class="mk">Final ${g.away} ${g.away_score} — ${g.home_score} ${g.home}</span>`
-    : g.started ? `<span style="color:var(--good)">● in progress</span>`
-    : lines ? (g.lines ? `<span style="color:var(--good)">● ${g.lines} book lines</span>` : `<span class="mk" title="${esc(g.lines_error||'')}">no book lines yet</span>`) : '';
-  const nBest = (g._best||0);
-  // props are shown on open for every game still to be played; played games stay collapsed
-  return `<details class="ppgame" id="ppg-${g.game_id}" ${(nBest||!g.started)?'open':''}>
-    <summary><div class="ppg-tms"><img src="${g.away_logo}" onerror="this.style.visibility='hidden'"><b>${g.away}</b><span class="mk">@</span><img src="${g.home_logo}" onerror="this.style.visibility='hidden'"><b>${g.home}</b></div>
-      <div class="ppg-meta"><span>${esc(g.gameday||'')} ${esc(g.gametime||'')}</span><span>model ${pred}</span>${status}${nBest?`<span class="ppbadge lean-o" style="margin:0">${nBest} lean${nBest>1?'s':''}</span>`:''}</div>
-      <span class="ppg-more">details ›</span></summary>
-    <div class="ppg-body">${g.error?`<div class="note warn">${esc(g.error)}</div>`:''}
-      ${g.teams&&g.teams[g.away]?teamBlock(g.away):''}${g.teams&&g.teams[g.home]?teamBlock(g.home):''}
-      <div style="margin-top:8px"><a href="#/matchup?home=${g.home}&away=${g.away}" style="font-size:12px">full matchup breakdown ›</a></div></div>
-  </details>`;
-}
-async function viewProps(params){
-  await ensureRankings();
-  if(params&&params.get('home')&&params.get('away')) return viewPropsMatchup(params);
-  const qs=new URLSearchParams();
-  if(params.get('season')) qs.set('season',params.get('season'));
-  if(params.get('week'))   qs.set('week',params.get('week'));
-  const lines = params.get('lines')!=='0';                    // live book lines by default, like the picks board
-  if(lines) qs.set('lines','1');
-  app().innerHTML=`<div class="pad">
-    <div class="viewhead">
-      <div class="ttl">Player Props <span>every game of the week · model lines vs the live book</span></div>
-      <div style="display:flex;gap:8px">
-        <select id="ppSeason" class="pick" style="min-width:110px"></select>
-        <select id="ppWeek" class="pick" style="min-width:120px"></select>
-      </div>
-    </div>
-    <div id="ppBody"><div class="loading">Projecting every box score on the slate${lines?' + fetching live book lines':''}… (first load ~20s)</div></div>
-  </div>`;
-  // a cold week builds in the background on the server (16 box scores); poll until it is cached
-  let d=await j('/api/props_slate?'+qs.toString());
-  while(d && d.building){
-    const bd=document.getElementById('ppBody'); if(!bd) return;              // user navigated away
-    bd.innerHTML=`<div class="loading">Projecting the slate… ${d.done||0} of ${d.total||'?'} games done${lines?' — book lines load once the board is built':''}</div>`;
-    await new Promise(r=>setTimeout(r,2500));
-    d=await j('/api/props_slate?'+qs.toString());
-  }
-  const ss=document.getElementById('ppSeason'), sw=document.getElementById('ppWeek');
-  if(!ss) return;
-  ss.innerHTML=(d.seasons||[]).map(s=>`<option value="${s}" ${s==d.season?'selected':''}>${s} season</option>`).join('');
-  sw.innerHTML=(d.weeks||[]).map(w=>`<option value="${w}" ${w==d.week?'selected':''}>Week ${w}</option>`).join('');
-  ss.onchange=()=>go(`#/props?season=${ss.value}`);
-  sw.onchange=()=>go(`#/props?season=${ss.value}&week=${sw.value}`);
-  const body=document.getElementById('ppBody');
-  if(d.error){ body.innerHTML=`<div class="note warn">${esc(d.error)}</div>`; return; }
-  if(!d.games||!d.games.length){ body.innerHTML=`<div class="note warn">No games found for this week.</div>`; return; }
-  const os=d.odds_status||{}, best=d.best||[], minE=Math.round(((d.rules||{}).min_edge||0.05)*100);
-  // the floor table (ml/props_ledger.py, set from the backtest): default + the markets that need more
-  const floorBy=(d.rules||{}).min_edge_by_market||{}, floorTxt = (()=>{ const by={}; Object.keys(floorBy).forEach(k=>(by[Math.round(floorBy[k]*100)]=by[Math.round(floorBy[k]*100)]||[]).push(((d.rules||{}).labels||{})[k]||k));
-    return `${minE}+ pts${Object.keys(by).length?` (${Object.keys(by).map(p=>`${p} on ${by[p].join(', ')}`).join('; ')})`:''}`; })();
-  const credits = os.remaining_credits!=null?` · ${esc(''+os.remaining_credits)} credits left`:'';
-  const oddsBar = !lines
-    ? `<div class="note" style="margin:0 0 12px">Model lines only. <a href="#/props?season=${d.season}&week=${d.week}">Load live book lines</a> (one odds-API request per game, cached 30 min).</div>`
-    : os.error ? `<div class="note warn" style="margin:0 0 12px">Live lines unavailable: ${esc(os.error)}. Showing model lines only — enter a book number in any row to price it.</div>`
-    : os.events ? `<div class="note" style="margin:0 0 12px"><span style="color:var(--good)">● LIVE</span> Book lines on ${os.events} game${os.events>1?'s':''} (${os.markets} player markets, consensus across US books${credits}).${os.missing&&os.missing.length?` Not posted yet: ${esc(os.missing.join(', '))}.`:''} Lines refresh every 30 minutes; the model side re-prices if you edit a line.</div>`
-    : `<div class="note" style="margin:0 0 12px">No player props posted for this week yet — books post them close to game day. Showing model lines${credits}.</div>`;
-  const nOpen = d.games.filter(g=>!g.started).length;
-  // the board is ONLY the best props — every book-lined market where the model beats the
-  // vig-free price by the floor — ranked by edge; the rest of the priced markets stay on
-  // the per-matchup page and are not recorded (owner decision 2026-10-14)
-  const fOdds = o => o==null?'':(o>0?'+':'')+Math.round(o);
-  const when = g => g&&g.gameday ? `${g.gameday.slice(5)} ${g.gametime||''}` : '';
-  const byId = {}; d.games.forEach(g=>byId[g.game_id]=g);
-  const row = x => `<tr onclick="go('#/matchup?home=${x.home}&away=${x.away}')">
-      <td class="r pr">${x.rank}</td>
-      <td><b>${esc(x.player)}</b> <span class="muted">${x.pos}</span></td>
-      <td>${x.team} <span class="muted">· ${x.away}@${x.home}</span></td>
-      <td class="muted">${esc(when(byId[x.game_id]))}</td>
-      <td><b>${x.side==='YES'?'Anytime TD':`${x.side==='OVER'?'Over':'Under'} ${x.line}`}</b> ${x.side==='YES'?'':esc(x.label)}</td>
-      <td class="r">${Math.round(x.prob*100)}%</td>
-      <td class="r muted">${Math.round((x.book_prob||0)*100)}%</td>
-      <td class="r"><span class="ppbadge lean-${x.side==='UNDER'?'u':'o'}" style="margin:0">+${(x.edge*100).toFixed(0)}%</span></td>
-      <td class="r">${fOdds(x.book_odds)}</td>
-      <td class="r muted">${fOdds(x.fair)}</td>
-      <td class="r muted">${x.books||''}</td></tr>`;
-  // one tile per game (like Schedule & Picks), each holding that game's best props as a table
-  const rules = d.rules||{}, hidden = rules.hidden_markets||[], labels = rules.labels||{};
-  const shop = x => x.shop ? `${esc(x.shop.book)} ${x.shop.line!=null&&x.shop.line!==x.line?x.shop.line+' ':''}${fOdds(x.shop.odds)}` : fOdds(x.book_odds);
-  const gained = x => x.shop&&x.shop.edge_px!=null ? x.shop.edge_px : x.edge_px;
-  const gameRow = x => `<tr onclick="go('#/matchup?home=${x.home}&away=${x.away}')">
-      <td class="r pr">${x.rank}</td>
-      <td class="plr"><b>${esc(x.player)}</b> <span class="muted">${x.pos} · ${x.team}</span></td>
-      <td><b>${x.side==='YES'?'Anytime TD':`${x.side==='OVER'?'Over':'Under'} ${x.line}`}</b> ${x.side==='YES'?'':esc(x.label)}</td>
-      <td class="r" data-l="model">${Math.round(x.prob*100)}%</td>
-      <td class="r muted" data-l="market">${Math.round((x.book_prob||0)*100)}%</td>
-      <td class="r" data-l="edge">${edgeBadge(x.edge)}</td>
-      <td class="r" data-l="best" title="best price across books for this side (the book's own line)">${shop(x)}</td></tr>
-    <tr class="why" onclick="go('#/matchup?home=${x.home}&away=${x.away}')"><td></td><td colspan="6">${esc(x.why||'')}${gained(x)!=null?` <span class="${gained(x)>0?'gain':'loss'}">${gained(x)>0?'+':''}${(gained(x)*100).toFixed(1)} pts gained at the price</span>`:''}</td></tr>`;
-  // tile = game score + how many props by type (like a picks card); click to expand the
-  // props grouped by type; click again to fold
-  const TYPE = m => /^pass_|^cmp$|^int$/.test(m)?'Passing':/^rush_yds$|^carries$/.test(m)?'Rushing':m==='anytime_td'?'Anytime TD':'Receiving';
-  const TYPES = ['Passing','Rushing','Receiving','Anytime TD'];
-  const render = () => {
-    const showAll = !!(document.getElementById('ppShowAll')||{}).checked;
-    const shown = showAll ? best : best.filter(x=>!hidden.includes(x.market));
-    const byGame = {}; shown.forEach(x=>(byGame[x.game_id]=byGame[x.game_id]||[]).push(x));
-    const gameTile = g => { const rows=(byGame[g.game_id]||[]).sort((a,b)=>a.rank-b.rank);
-      const groups = {}; rows.forEach(x=>(groups[TYPE(x.market)]=groups[TYPE(x.market)]||[]).push(x));
-      const counts = TYPES.filter(t=>groups[t]).map(t=>`<span class="chip" style="padding:2px 9px;font-size:11px"><b>${groups[t].length}</b> ${t}</span>`).join('');
-      // the honest summary: how many markets are lined, on how many the books disagree, how many clear the floor
-      const summary = g.started ? 'kicked off' : g.lines ? `${g.lines} lined · ${g.n_apart||0} priced apart · ${rows.length} clear the floor` : 'no lines yet';
-      // expanded: the type groups sit side by side (each a heading + table) so a wide card
-      // is filled instead of one narrow table down the left
-      const body = rows.length ? TYPES.filter(t=>groups[t]).map(t=>`<div class="pt-grp"><div class="bxs" style="margin-top:4px">${t} · ${groups[t].length}</div>
-          <div class="tblwrap"><table class="tbl rec log"><thead><tr><th class="r">#</th><th>Player</th><th>Lean</th><th class="r" title="model probability (priced from the market-anchored number)">Model</th><th class="r" title="the market's vig-free probability">Market</th><th class="r" title="model − market, vig-free; floor ${minE} pts">Edge</th><th class="r" title="best price across books">Best price</th></tr></thead><tbody>${groups[t].map(gameRow).join('')}</tbody></table></div></div>`).join('')
-        : `<div class="mnote pt-grp" style="margin-top:8px">${g.started?'kicked off':g.lines?'no market clears the edge floor':'no book lines yet'}</div>`;
-      return `<div class="gcard ptile" onclick="this.classList.toggle('open')" title="click to show the props">
-        <div class="gc-tms">
-          <div class="gc-tm"><img src="${g.away_logo}" onerror="this.style.visibility='hidden'"><div class="gc-ab">${g.away}</div><div class="gc-sc">${g.pred?Math.round(g.pred.away):'–'}</div></div>
-          <div class="gc-mid">@</div>
-          <div class="gc-tm"><img src="${g.home_logo}" onerror="this.style.visibility='hidden'"><div class="gc-ab">${g.home}</div><div class="gc-sc">${g.pred?Math.round(g.pred.home):'–'}</div></div>
-        </div>
-        <div class="gc-row"><span>${esc(g.gameday||'')} ${esc(g.gametime||'')}</span><span>${g.started?'kicked off':g.lines?'<span style="color:var(--good)">● book lines</span>':'no lines yet'}</span></div>
-        <div class="gc-row" style="color:var(--muted)"><span>${summary}</span></div>
-        ${g.weather?`<div class="gc-row" style="color:var(--muted)"><span title="kickoff-window forecast (Open-Meteo); wind and rain cut the passing lines before pricing">${esc(g.weather)}${g.weather_mult&&g.weather_mult.yds<1?` · passing ×${Number(g.weather_mult.yds).toFixed(2)}`:''}</span></div>`:''}
-        <div class="gc-edge" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><span>${rows.length?`<b>${rows.length}</b> prop${rows.length===1?'':'s'}`:'<span style="color:var(--muted)">no props</span>'}</span>${counts}</div>
-        <div class="pt-body" onclick="event.stopPropagation()">${body}
-          <div class="gc-row pt-foot" style="margin-top:2px"><span></span><a href="#/matchup?home=${g.home}&away=${g.away}" style="font-size:11px">full matchup ›</a></div></div>
-        <div class="gc-row pt-more" style="margin-top:6px"><span></span><span>props ›</span></div>
-      </div>`; };
-    const withEdges = d.games.filter(g=>(byGame[g.game_id]||[]).length);
-    const nHidden = best.length - shown.length;
-    // the trust strip: how much of each priced number is the model (the rest is the market line)
-    const mw = rules.model_weight||{};
-    const wks = Object.keys(mw).filter(k=>showAll||!hidden.includes(k));
-    const wSummary = (()=>{ const v=wks.map(k=>Math.round(mw[k]*100)); const mode=v.sort((a,b)=>v.filter(x=>x===a).length-v.filter(x=>x===b).length).pop();
-      const odd=wks.filter(k=>Math.round(mw[k]*100)!==mode).map(k=>`${Math.round(mw[k]*100)}% ${esc(labels[k]||k)}`); return `<b>${mode}%</b> model on most markets${odd.length?` (${odd.join(', ')})`:''}`; })();
-    const strip = Object.keys(mw).length ? `<div class="mnote" style="margin:0 0 10px;line-height:1.7"><span class="only-wide">Model weight by market — the rest of each priced number is the market: ${wks.map(k=>`<span class="chip" style="padding:1px 8px;font-size:11px"><b>${Math.round(mw[k]*100)}%</b> ${esc(labels[k]||k)}</span>`).join(' ')}</span><span class="only-narrow">Model weight: ${wSummary}; the rest is the market.</span>
-        <span style="display:block;margin-top:4px">Edge = model probability − the market's vig-free probability (floor ${floorTxt}, set from the 2022-25 backtest). "Gained" = win probability over the actual price, breakeven 0; at −110 you need +2.4 to break even.</span></div>` : '';
-    const toggle = hidden.length ? `<label class="mnote" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0 0 10px"><input type="checkbox" id="ppShowAll" ${showAll?'checked':''} onchange="PP_RENDER()"> show ${hidden.map(k=>esc(labels[k]||k)).join(' / ')} markets${nHidden?` (${nHidden} hidden — weakest in the backtest)`:''}</label>` : '';
-    const table = shown.length ? `<div class="card" style="padding:14px">
-        <h2 style="margin:0 0 10px">🎯 Best props <span>${shown.length} markets where the model beats the vig-free price by ${floorTxt} · ranked by edge · ${withEdges.length} of ${d.games.length} games carry an edge · ${nOpen} still to kick off</span></h2>
-        ${strip}${toggle}
-        <div class="sched">${d.games.map(gameTile).join('')}</div>
-        <div style="color:var(--muted);font-size:11px;margin-top:10px">Each number is priced from a blend of the model's projection and the market-implied mean (weights above; measured from graded results once the record is large enough). "Priced apart" counts markets where books disagree on the line by a point or more — the best price names the book and its own line. These rows are written to the <a href="#/props_record">Props Record</a> before kickoff and graded on the box score; anytime-TD edges keep the book's vig (one-sided market) so they read low. Full projected box scores for every player are on each game's matchup page.</div>
-      </div>`
-      : (lines && os.events ? `<div class="card" style="padding:14px"><h2 style="margin:0 0 6px">🎯 Best props <span>none clear the floor (${floorTxt})</span></h2>${strip}${toggle}<div class="note" style="margin:0">The model and the books agree on every lined market this week within the floor.</div></div>`
-         : `<div class="card" style="padding:14px"><h2 style="margin:0 0 6px">🎯 Best props <span>need live book lines</span></h2><div class="note" style="margin:0">Props are only surfaced against a book line. Books post player props close to game day; the board fills in as they appear. Projected box scores for every player are on each game's matchup page.</div></div>`);
-    const b=document.getElementById('ppBody'); if(b) b.innerHTML = oddsBar + table;
-  };
-  window.PP_RENDER = render;
-  render();
-}
-async function viewPropsMatchup(params){
-  await ensureRankings();
-  const h=(params&&params.get('home'))||RANKINGS[0].team;
-  const a=(params&&params.get('away'))||RANKINGS[RANKINGS.length-1].team;
-  const neutral=(params&&params.get('neutral'))==='1';
-  const lines=(params&&params.get('lines'))==='1';
-  app().innerHTML=`<div class="pad"><div class="card">
-    <h2>Player Props <span>custom matchup · <a href="#/props">back to the weekly board</a></span></h2>
-    <div class="selrow"><select id="ppAway">${teamOptions(a)}</select><span class="at">@</span><select id="ppHome">${teamOptions(h)}</select></div>
-    <div class="opts"><input type="checkbox" id="ppNeutral" ${neutral?'checked':''}><label for="ppNeutral">Neutral site</label></div>
-    <button id="ppGo">Project props</button>
-    <div id="ppResult"></div>
-  </div></div>`;
-  const run=()=>{ const H=document.getElementById('ppHome').value, A=document.getElementById('ppAway').value, N=document.getElementById('ppNeutral').checked?1:0;
-    if(H===A){ alert('Pick two different teams'); return; } go(`#/props?home=${H}&away=${A}&neutral=${N}`); };
-  document.getElementById('ppGo').addEventListener('click',run);
-  if(!params||!params.get('home')) return;
-  const res=document.getElementById('ppResult'); res.innerHTML='<div class="loading">Projecting stat lines'+(lines?' + fetching live book lines':'')+'…</div>';
-  const d=await j(`/api/props?home=${h}&away=${a}&neutral=${neutral?1:0}${lines?'&lines=1':''}`);
-  if(d.error){ res.innerHTML=`<div class="note warn">${esc(d.error)}</div>`; return; }
-  PP_ROWS=[];
-  const head=`<tr><th>Player</th><th>Market</th><th class="r">Proj</th><th class="c">${lines?'Book line':'Line'}</th><th>Model lean · fair odds${lines?' · book · +EV':''}</th></tr>`;
-  const teamBlock=(t)=>`<div class="bxs" style="font-size:13px;margin:14px 0 4px">${esc(META[t]?META[t].name:t)}</div>
-    <div style="overflow-x:auto"><table class="pptbl"><thead>${head}</thead><tbody>${ppRows(d.teams[t]||[])}</tbody></table></div>`;
-  const p=d.pred;
-  // live-lines toolbar + status
-  const os=d.odds_status||{};
-  let bar;
-  if(!lines){
-    bar=`<button id="ppLines" style="width:auto;padding:8px 14px;font-size:13px;background:#12233f;border:1px solid #2f4a78">💰 Load live book lines <span style="opacity:.7;font-weight:400">(uses your odds-API credits)</span></button>`;
-  }else if(os.error){
-    bar=`<div class="note warn" style="margin:0">Live lines unavailable: ${esc(os.error)}. Showing model projections only. <a href="#/props?home=${h}&away=${a}&neutral=${neutral?1:0}">back to model-only</a></div>`;
-  }else{
-    bar=`<div class="note" style="margin:0">✅ Live book lines merged (${esc(''+(os.markets||0))} markets${os.remaining_credits!=null?' · '+esc(''+os.remaining_credits)+' credits left':''}). Book line prefilled; +EV = model beats the vig-free book price by >3%. <a href="#/props?home=${h}&away=${a}&neutral=${neutral?1:0}&lines=1">reload</a></div>`;
-  }
-  res.innerHTML=`<div style="margin:14px 0 10px">${bar}</div>
-    <div class="note" style="margin:0 0 4px">Projected: <b>${a} ${p.pred_away_score.toFixed(0)} — ${p.pred_home_score.toFixed(0)} ${h}</b>. ${lines?'Lines are consensus across US books.':'Enter a book line, or load live lines above.'} Our number is opponent-adjusted and game-script-shaped — the book already prices most of this, so treat leans as a starting point.</div>
-    ${teamBlock(a)}${teamBlock(h)}`;
-  const lb=document.getElementById('ppLines');
-  if(lb) lb.addEventListener('click',()=>go(`#/props?home=${h}&away=${a}&neutral=${neutral?1:0}&lines=1`));
-  PP_ROWS.forEach((_,i)=>{ if(document.getElementById('pp-'+i)) ppUpdate(i); });   // prime all rows
-}
 
 // ── VIEW: season projections (team wins + player totals) ────────────
 function svWinDist(dist,mode){
@@ -2845,75 +2533,6 @@ async function viewRecord(params){
     : `<div class="note">No picks locked yet for ${d.season}. Open <a href="#/schedule">Schedule &amp; Picks</a> before kickoff (or wait for the daily refresh) and the week's picks are written here automatically.</div>`;
   body.innerHTML = intro + tiles + acc + '<div id="calHost"></div>' + weeks;
   try{ const c=await j('/api/calibration'); const h=document.getElementById('calHost'); if(h) h.innerHTML=calibrationCard(c); }catch(e){}
-}
-
-// ── VIEW: props record (every book-lined market frozen before kickoff, graded on the box score) ──
-async function viewPropsRecord(params){
-  const season = params.get('season') || '';
-  app().innerHTML = `<div class="pad"><div class="viewhead"><div class="ttl">Props Record <span>every book-lined market frozen before kickoff · graded on the play-by-play box score</span></div></div>
-    <div id="prBody"><div class="loading">Grading the props ledger…</div></div></div>`;
-  const d = await j('/api/props_record'+(season?'?season='+season:''));
-  const body = document.getElementById('prBody');
-  if(d.error){ body.innerHTML = `<div class="note warn">${esc(d.error)}</div>`; return; }
-  if(d.since_week){ const t=document.querySelector('.viewhead .ttl span'); if(t) t.textContent = `measured from week ${d.since_week} (the current model) · every best prop frozen before kickoff · graded on the play-by-play box score`; }
-  const S = d.summary||{}, be = 110/210, minE = Math.round((d.rules.min_edge||0.05)*100);
-  const floorBy = d.rules.min_edge_by_market||{}, floorTxt = `${minE}+ pts${Object.keys(floorBy).length?` (${[...new Set(Object.values(floorBy).map(v=>Math.round(v*100)))].map(p=>`${p} on ${Object.keys(floorBy).filter(k=>Math.round(floorBy[k]*100)===p).map(k=>({rush_yds:'Rush Yds',carries:'Carries',rushrec_yds:'Rush+Rec Yds'})[k]||k).join(', ')}`).join('; ')})`:''}`;
-  const tile = (title, sub, t, beat)=>{
-    if(!t || !t.n) return `<div class="rtile"><div class="rt-ttl">${title}<span>${sub}</span></div><div class="rt-rec muted">no graded props yet</div></div>`;
-    const good = t.pct!=null && t.pct >= beat, cls = t.pct==null?'':(good?'g':'b');
-    return `<div class="rtile"><div class="rt-ttl">${title}<span>${sub}</span></div>
-      <div class="rt-rec ${cls}">${t.w}-${t.l}${t.p?'-'+t.p:''}</div>
-      <div class="rt-sub"><span class="${cls}">${fP(t.pct)}</span> win · <span class="${t.units>0?'g':t.units<0?'b':''}">${fU(t.units)}</span> · ROI ${t.roi==null?'—':(t.roi>0?'+':'')+Math.round(t.roi*100)+'%'}</div></div>`;
-  };
-  const intro = `<div class="note intro" onclick="this.classList.toggle('open')" style="margin-bottom:12px">Only the best props are kept: markets where the model beat the vig-free book price by the floor (${floorTxt}, set from the 2022-25 backtest) on the props board — the side, the line and the price at the time — provisional until the Saturday 9am ET lock, frozen after, never after kickoff. Graded on the official box score from play-by-play; a player who did not appear is not counted, like the book. Units at the book's price. ${d.n_best} props · ${d.n_graded} graded · ${d.n_pending} pending.</div>`;
-  const P = d.by_pos||{};
-  const tiles = `<div class="rtiles">
-    ${tile('All best props', `edge ≥ ${floorTxt} vs the vig-free price`, S.best, be)}
-    ${['QB','RB','WR','TE'].map(p=>tile(p, 'best props at the position', (P[p]||{}).best, be)).join('')}
-  </div>`;
-  const bm = (d.by_market||[]).filter(m=>m.best&&m.best.n);
-  const mk = bm.length ? `<div class="card"><h2>By market <span>best props · over/yes vs under</span></h2>
-    <div class="tblwrap"><table class="tbl rec"><thead><tr><th>Market</th><th>Record</th><th>Units</th><th>Over / Yes</th><th>Under</th></tr></thead><tbody>
-    ${bm.map(m=>`<tr><td>${esc(m.label)}</td><td>${fWL(m.best)}</td><td class="${m.best.units>0?'g':m.best.units<0?'b':''}">${fU(m.best.units)}</td><td>${fWL(m.over_best||m.over)}</td><td>${fWL(m.under_best||m.under)}</td></tr>`).join('')}
-    </tbody></table></div></div>` : '';
-  // week cards: the best-tier props of each week with their results (the "past edges")
-  const byWeek = {}; (d.log||[]).forEach(r=>(byWeek[r.week]=byWeek[r.week]||[]).push(r));
-  const wkSum = {}; (d.weeks||[]).forEach(w=>wkSum[w.week]=w);
-  const weekNums = [...new Set([...Object.keys(byWeek), ...Object.keys(wkSum)])].map(Number).sort((a,b)=>b-a);
-  const openWeek = weekNums.find(w=>(byWeek[w]||[]).some(r=>!r.res)) ?? weekNums[0];
-  const uCls = u => u>0?'g':u<0?'b':'';
-  const fOdds = o => o==null?'':(o>0?'+':'')+Math.round(o);
-  const row = r => {
-    const line = r.market==='anytime_td' ? '<b>Anytime TD</b>' : `<b>${r.side==='OVER'?'Over':'Under'} ${r.line}</b> ${esc(r.label)}`;
-    const act = r.actual==null ? '' : (r.market==='anytime_td' ? (r.actual>=1?'scored':'no TD') : `${Number(r.actual)%1?Number(r.actual).toFixed(1):Math.round(r.actual)}`);
-    const st = r.status==='final' ? (act||'<span class="muted">DNP</span>') : r.status==='live' ? '<span style="color:var(--good)">● live</span>' : `<span class="muted">${esc((r.kickoff_utc||'').slice(5,16).replace('T',' '))}</span>`;
-    return `<tr class="${r.status||'pending'}" onclick="go('#/matchup?home=${r.home}&away=${r.away}')">
-      <td class="r pr">${r.rank?Math.round(r.rank):''}</td>
-      <td><b>${esc(r.player)}</b> <span class="muted">${r.pos}</span></td>
-      <td>${r.team} <span class="muted">· ${r.away}@${r.home}</span></td>
-      <td>${line}</td>
-      <td class="r">${fP(r.prob)}</td>
-      <td class="r muted">${fP(r.book_prob)}</td>
-      <td class="r">${edgeBadge(r.edge)}</td>
-      <td class="r">${fOdds(r.book_odds)}</td>
-      <td class="r">${st}</td>
-      <td class="r">${r.res?`<span class="rb ${r.res==='W'?'w':r.res==='L'?'l':'p'}">${r.res}</span>`:'<span class="rb pend">—</span>'}</td>
-      <td class="r ${r.res==='W'||r.res==='L'?uCls(r.units):''}">${r.res==='W'||r.res==='L'?fU(r.units):''}</td></tr>`;
-  };
-  const weekCard = w => {
-    const rows = (byWeek[w]||[]).slice().sort((a,b)=>(a.rank||99)-(b.rank||99) || b.edge-a.edge), s = wkSum[w]||{};
-    const hdr = `<span class="wk-t">Week ${w}</span>
-      <span class="wk-s">${rows.filter(r=>r.res).length}/${rows.length} graded</span>
-      <span class="wk-s">Record <b class="${s.best?uCls(s.best.units):''}">${fWL(s.best)}</b>${s.best&&s.best.n?` <span class="${uCls(s.best.units)}">${fU(s.best.units)}</span>`:''}</span>
-      ${['QB','RB','WR','TE'].map(p=>s[p]&&s[p].n?`<span class="wk-s">${p} <b>${fWL(s[p])}</b></span>`:'').join('')}`;
-    return `<details class="ppgame wkcard" ${w===openWeek?'open':''}><summary>${hdr}<span class="ppg-more">open ›</span></summary>
-      <div class="ppg-body">
-        ${rows.length?`<div class="tblwrap"><table class="tbl rec log"><thead><tr><th class="r">#</th><th>Player</th><th>Team · game</th><th>Lean</th><th class="r" title="model probability on the lean">Model</th><th class="r" title="book's vig-free probability">Book</th><th class="r">Edge</th><th class="r">Price</th><th class="r" title="actual stat from the box score, or kickoff">Actual</th><th class="r">Res</th><th class="r">Units</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`:'<div class="mnote">No props cleared the edge floor this week.</div>'}
-      </div></details>`;
-  };
-  const weeks = weekNums.length ? `<div class="ppgames">${weekNums.map(weekCard).join('')}</div>`
-    : `<div class="note">No props recorded yet for ${d.season}. Rows are written when the <a href="#/props">Player Props</a> board is opened with live book lines, and by the refresh from the Saturday lock until kickoff.</div>`;
-  body.innerHTML = intro + tiles + mk + weeks;
 }
 
 // ── VIEW: Kalshi (ported from the tennis engine) ────────────────────

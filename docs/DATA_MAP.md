@@ -18,7 +18,7 @@ current: when a source is added, a signal wired or a test run, update the matchi
 | `data/processed/pff_scheme_*.parquet` | man / zone rates and receiver splits | coverage clash, at most 0.5 points |
 | `data/processed/pff_trend_teams.parquet` | week-to-week PFF trend | `ml/trend`, at most 1.5 points, the week after a pull |
 | `data/processed/coaching_scores.parquet` | multi-year coaching score | coaching unit |
-| `weather_forecast.parquet` | kickoff forecast | passing props and the box score (the total is market-anchored) |
+| `weather_forecast.parquet` | kickoff forecast | the box score's passing lines (the total is market-anchored) |
 | `data/processed/line_overrides.json` | pinned contest lines | what the picks are graded against |
 
 ## 2. Shown on the dashboard, not in the number

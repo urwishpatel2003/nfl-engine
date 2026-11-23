@@ -392,8 +392,7 @@ the replay and the line prices it at x0.14 ± 0.43.
 
 ## One game, one number
 
-Every page that predicts a SCHEDULED game (Schedule & Picks slate, Matchup page, the props
-board) goes through `_predict_scheduled` in `dashboard/server.py`: venue from the schedule row
+Every page that predicts a SCHEDULED game (Schedule & Picks slate, Matchup page) goes through `_predict_scheduled` in `dashboard/server.py`: venue from the schedule row
 (a listed Neutral site removes home field), travel/rest/weather deltas, total anchored to the
 market line. Never call `_adjusted_prediction`/`project_game` directly for a game that is on
 the schedule — in week 7 2026 the Matchup page did, treated Steelers–Saints in Paris as a Saints
@@ -446,10 +445,10 @@ Two hard rules for anything that runs ON the server:
   forecast of the week's outdoor games from Open-Meteo (free, no key) into
   `data/raw/weather_forecast.parquet` (refresh-managed, git-ignored). The schedule's own
   temp/wind are empty before kickoff, so `ml.context.game_context` reads that forecast (the
-  slate card shows "Forecast: 52°F, wind 15 mph"), and `ml.projections.project_matchup` /
-  `ml.props.player_props` take the same `game_weather(row)` dict to cut the passing lines
+  slate card shows "Forecast: 52°F, wind 15 mph"), and `ml.projections.project_matchup`
+  takes the same `game_weather(row)` dict to cut the passing lines
   (wind and rain multipliers measured on the 2021-25 archive, `python -m ml.weather --archive`).
-  The board's total is market-anchored, so weather moves the props and the box score, not the pick.
+  The board's total is market-anchored, so weather moves the box score, not the pick.
 
 Refresh is exposed at `POST /api/refresh` (guarded by the `REFRESH_TOKEN` env var) +
 `GET /api/refresh/status`, and can run on an in-process daily schedule (`REFRESH_DAILY=1`,
@@ -460,30 +459,12 @@ Refresh is exposed at `POST /api/refresh` (guarded by the `REFRESH_TOKEN` env va
 
 The dashboard (`dashboard/season2026.html`) is a hash-routed SPA: Rankings, Team profile
 (`/api/team_profile`), Trends (`/api/team_trends`), Matchup (`/api/matchup_full`), Refresh.
-Betting > Player Props (`/api/props_slate`) is schedule-driven like Schedule & Picks: every game
-of the week, model props per player (`ml/props.py`), live book lines merged per event
-(`ml/odds.event_props`, one Odds-API request per game, cached 30 min), and a "best props" strip
-of markets where the model beats the vig-free book price by the floor (`MIN_EDGE` 10 pts,
-`MIN_EDGE_BY_MARKET` 15 on the rushing markets — one table in `ml/props_ledger.py` shared by
-the board and the record, SET FROM `backtest_props.py`'s floor table; re-run it before
-changing). A cold week builds in a
-background thread (the route answers 202 + progress; the page polls) because 16 box scores
-exceed the gunicorn timeout; the refresh job pre-warms the current week (`warm_props_slate`).
-Every book-lined market on the board is written to `ml/props_ledger.py` before kickoff
-(provisional until the Saturday lock, frozen after; late-posting markets added once) and
-graded on the play-by-play box score; `/api/props_record` feeds Betting > Props Record.
-
-Props pricing (`ml/props.py`, `_price_market` in `dashboard/server.py`): spreads are FITTED
-(`_SD_FIT`, game-log sd = a·mean^k × a projection-error scale k from `backtest_props.py`;
-receptions are negative binomial, `REC_PHI`), and with a book price the mean is ANCHORED toward
-the market-implied mean (`anchor_to_book`: `model_proj` raw, `book_mean` market, `proj` = the
-blend that is priced). The weight is `ANCHOR_DEFAULT` (0.65; TD/INT markets higher) until the
-calibration log `data/processed/props_calib.parquet` (every lined market + box score, refresh-
-managed, git-ignored) has ≥ `CALIB_MIN_N` graded rows for a market — then `anchor_weights()`
-measures it by least squares and the server uses that. `python backtest_props.py` is the
-walk-forward 2022-25 backtest (mean quality, spread calibration, pick rule vs a naive market;
-section D runs against real closing lines once `fetch_prop_history.py` has pulled them from
-the Odds API's historical endpoints — paid plan, ~110 credits per game, 2023 season onward).
+**Player props were removed on 2026-11-23** (owner: "Remove player props completely from the
+model"): `ml/props.py`, `ml/props_ledger.py`, `backtest_props.py`, `fetch_prop_history.py`, the
+`/api/props*` routes, the Player Props and Props Record tabs, and the per-event Odds-API pull
+(`ml/odds.py` now only reads game spreads and totals). The projected box score on the Matchup
+page (`ml.projections.project_matchup`) is a different feature and stays. Everything is in git
+history before that date; do not rebuild it unasked.
 
 ## Social posts (social/)
 

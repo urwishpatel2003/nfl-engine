@@ -6,7 +6,7 @@ Until 2026-11-02 the only weather the model ever saw was the nflverse schedule's
 pair, which is EMPTY for every unplayed game (0 of 152 this season) and filled after the fact
 for fewer than half of the played ones; precipitation existed nowhere. Falcons at Buccaneers,
 2026 week 8: rain every hour of the 1pm window and gusts to 33 mph, Mayfield 0 completions,
-the model's props said 200 passing yards. This module closes that gap with Open-Meteo (free,
+the model's box score said 200 passing yards. This module closes that gap with Open-Meteo (free,
 no key, plain HTTPS — the same kind of call the refresh already makes for nflverse):
 
   fetch_forecast(season)   the kickoff-window forecast (kickoff hour + 3) for every unplayed
@@ -23,7 +23,7 @@ no key, plain HTTPS — the same kind of call the refresh already makes for nflv
   pass_multipliers(wx)     what the weather does to a passing game (see the table)
 
 Everything downstream reads through game_weather so the Schedule & Picks card, the Matchup
-page, the box score and the props board all see ONE weather for a game.
+page and the box score see ONE weather for a game.
 
 Conventions: temperature °F, wind and gusts mph, precipitation inches over the window,
 precipitation probability 0-100. Kickoff times in the schedule are US/Eastern, so every
@@ -304,7 +304,7 @@ def is_snow(wx: dict | None) -> bool:
 # alone (it moves up in the cold and the rain, by less than its own noise). The closing total
 # already prices some of this (the "total vs line" column: the market moves, not all the way),
 # and the slate's score total is anchored to the market — so on the BOARD weather is a note;
-# the props and the box score are where the model's own number bends, and that is where these
+# the box score is where the model's own number bends, and that is where these
 # are applied (ml.projections._apply_weather).
 WIND = [   # (min sustained mph, attempts, completions, yards, touchdowns)
     (20.0, 0.85, 0.85, 0.70, 0.75),
