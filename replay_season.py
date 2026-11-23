@@ -60,7 +60,15 @@ def _depth_asof(season: int, cutoff: str) -> pd.DataFrame:
 
 def _roster_asof(path: Path, week: int) -> pd.DataFrame:
     w = pd.read_parquet(path)
-    w = w[w["week"] == w.loc[w["week"] <= week, "week"].max()].copy()
+    # each TEAM's latest week up to N, not the league's: the weekly file only lists teams that
+    # play, so a single-week slice dropped the four teams on a bye, their roster rating came back
+    # empty, and the market calibration (which re-prices every earlier game) fell back to 0.60
+    # for the whole week — weeks 5-10 of the first replay (found 2026-11-23)
+    w = w[w["week"] <= week]
+    w = w[w["week"] == w.groupby("team")["week"].transform("max")].copy()
+    if "gsis_id" in w.columns:                            # a player traded off a bye team: keep his newest row
+        w = w.sort_values("week")
+        w = w[~(w["gsis_id"].notna() & w.duplicated("gsis_id", keep="last"))]
     w = w.rename(columns={"full_name": "player_name", "gsis_id": "player_id"})   # as ml.refresh does
     w["team"] = w["team"].replace({"AZ": "ARI"})
     if "age" not in w.columns and "birth_date" in w.columns:
@@ -147,7 +155,7 @@ def run_week(season: int, week: int, weekly_rosters: str | None) -> dict:
     for g in games:
         rows.append({"game_id": g.get("game_id"), "season": season, "week": week, "home": g.get("home"), "away": g.get("away"),
                      "pred_margin": g.get("pred_margin"), "pred_home": g.get("pred_home"), "pred_away": g.get("pred_away"),
-                     "components": g.get("components") or {}, "cal": g.get("cal"),
+                     "components": g.get("components") or {}, "cal": g.get("cal"), "cal_measured": g.get("cal_measured"),
                      "pff_leak": bool(pff_leak), "roster_asof": bool(weekly_rosters)})
     return {"week": week, "cutoff": cutoff, "games": rows}
 
@@ -186,7 +194,14 @@ def main():
     sch = pd.read_parquet(RAW / "schedules.parquet", columns=["game_id", "home_score", "away_score", "spread_line", "location"])
     df = df.merge(sch, on="game_id", how="left")
     df["actual"] = df["home_score"] - df["away_score"]
-    dst = PROC / f"replay_{a.season}.parquet"
+    try:                                                   # a week at the fallback factor is a broken replay, say so
+        from ml.matchup_engine import MARGIN_CALIBRATION
+        fell = sorted(df.loc[pd.to_numeric(df["cal"], errors="coerce").round(3) == round(MARGIN_CALIBRATION, 3), "week"].unique())
+        if fell:
+            print(f"WARNING: weeks {fell} ran at the FALLBACK calibration {MARGIN_CALIBRATION} — an input was missing; do not read them")
+    except Exception:
+        pass
+    dst =PROC / f"replay_{a.season}.parquet"
     df.to_parquet(dst, index=False)
     print(f"saved {len(df)} games -> {dst}")
 

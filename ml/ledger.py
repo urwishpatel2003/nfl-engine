@@ -52,7 +52,10 @@ COLS = ["game_id", "season", "week", "home", "away", "kickoff_utc", "locked_at",
         # (the Wednesday number vs the market at lock — ml/calibrate's line-move check), and
         # the prediction's pieces (dashboard components dict as JSON + the market calibration
         # factor) so ml/calibrate can re-weight talent vs units on the frozen record.
-        "market_spread", "components", "cal"]
+        "market_spread", "components", "cal",
+        # since 2026-11-23: the MEASURED calibration beside the one used (an owner's override
+        # runs the board at 0.9) so the record can be graded with and without the override
+        "cal_measured"]
 
 
 # ── time / odds helpers ───────────────────────────────────────────────
@@ -229,6 +232,7 @@ def record(season: int, week: int, games: list, now: datetime | None = None) -> 
             "market_spread": g.get("market_spread"),
             "components": json.dumps(g["components"]) if isinstance(g.get("components"), dict) else None,
             "cal": g.get("cal"),
+            "cal_measured": g.get("cal_measured"),
         })
     if not rows:
         return 0
@@ -238,7 +242,7 @@ def record(season: int, week: int, games: list, now: datetime | None = None) -> 
     out = pd.concat([old, new], ignore_index=True)
     for c in ("pred_home", "pred_away", "pred_margin", "pred_total", "home_win_prob", "vegas_spread",
               "vegas_total", "home_ml", "away_ml", "edge", "cover_prob", "pick_rank", "total_prob",
-              "ml_prob", "ml_odds", "ml_implied", "market_spread", "cal"):
+              "ml_prob", "ml_odds", "ml_implied", "market_spread", "cal", "cal_measured"):
         out[c] = pd.to_numeric(out[c], errors="coerce")
     PROC.mkdir(parents=True, exist_ok=True)
     out.to_parquet(LEDGER, index=False)

@@ -72,6 +72,7 @@ current: when a source is added, a signal wired or a test run, update the matchi
 | Mobile QB vs contain rule (scratchpad `mobile_rule.py`, 687 games 2021-25) | market −0.04 ± 0.19, result +0.42 ± 0.89 per point of the rule, MAE +0.008 ± 0.021; −0.066 ± 0.038 in the 2026 replay | set to 0 on 2026-11-18 |
 | Regular QB kept in the talent rating while his absence is charged (suspected double count) | replay worse, +0.049 ± 0.022 vs the result | rejected, reverted |
 | QB-out charge fading with games missed (391 backup starts) | market takes 1.6-2.3 from the third game on against the rule's 1.2-1.5; every fade worse vs the market | rejected |
+| Market calibration above the measured ratio (Model record card on 41 frozen rows; scratchpad `follow_dial.py` on the 134-game replay; `fav_tilt.py` on favourites vs the line 2006-25) | ledger: 0.9 −0.38 ± 0.13, 1.1 −0.66 ± 0.34; replay: 0.9 +0.04 ± 0.07, 1.0 +0.13 ± 0.13 (worse wk2-6, better wk7-10); favourites run carries (corr +0.46, 20 seasons) | owner wired 0.9 on 2026-11-23 (`CAL_MARGIN_OVERRIDE`); with/without tile on Model record |
 | Stripping turnover / 4th-down / kicking luck from results | +0.005 ± 0.031 | rejected |
 | Momentum (last three games vs season) | t +0.9 | rejected |
 | Penalty EPA | t −0.34 | rejected |

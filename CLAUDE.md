@@ -311,6 +311,25 @@ standard error on BOTH blocks in two consecutive weekly runs. The job NEVER move
 hand when the card says so. Engine-level dials (QB-out penalty, PFF dial, roster prior) cannot
 be replayed over past seasons and stay on the manual 2026 replay harness.
 
+**The market calibration runs at 0.9 by the owner's override since 2026-11-23**
+(`ml/matchup_engine.CAL_MARGIN_OVERRIDE`; "wire it at 0.9 and deploy"). The factor (final = hfa +
+cal x (talent + units), the rest carried whole) is normally MEASURED every refresh as market sd /
+raw model sd over the season's priced games (0.77 that week), so the board's gaps are as wide as
+the line's; the override makes them wider than the market's. For it: the Model record card
+re-priced the 41 frozen rows of weeks 9-11 and every factor above 0.77 missed by less (0.9: -0.38
++- 0.13, 1.1: -0.66 +- 0.34); favourites beat the line by 3.3 +- 1.6 in weeks 7-10 and 2.9 +- 2.8
+in week 11 even as the books widened (average line 4.9 -> 8.5; the model was as wide as the books
+both times, so this is NOT the model lagging the market); over 20 seasons favourites-vs-line in
+weeks 7-11 correlates +0.46 with weeks 12-18 (the seven hot seasons stayed +1.4, all seasons
++0.6). Against it: the 134-game replay is flat at 0.9 (+0.04 +- 0.07 miss; 63-66 -> 65-64; worse
+in weeks 2-6, better in weeks 7-10), and 2025 was hot mid-season and reversed. 1.0-1.1 cleared the
+card too; 0.9 is the cheap end. It applies only when a measured ratio exists (never over the
+0.60 fallback). Every ledger row now stores `cal_measured` beside `cal`; `ledger_stats()["cal"]`
+grades the board with and without the override (gold tile on Model record), the Matchup
+breakdown names it and shows the margin at the measured factor, and the CAL_MARGIN table's
+"current" is the override. If the tile does not favour it over a real sample, or favourites stop
+beating the line, set it to None. Revisit before week 1 of next season regardless.
+
 **Home field is 1.5** (`ml/squad.HFA`; `team_hfa` = that + a shrunken per-team deviation; the
 harness reads the same constant). It was 2.0 until 2026-11-10, when the owner trimmed it by hand
 after the week 1-9 review: the board's home margin sat +0.77 ± 0.27 above the line it was graded
@@ -389,6 +408,14 @@ charged (a suspected double count — the replay got worse, +0.049 ± 0.022) and
 quarterback charge with games missed (391 backup starts: the market takes MORE than the rule from
 the third game on, not less). Open: the missing-starters term at 0.6 shows no gain at any size in
 the replay and the line prices it at x0.14 ± 0.43.
+
+**Replay flaw found 2026-11-23:** the weekly roster file only lists teams that PLAY, so
+`_roster_asof` (a single-week slice) dropped the teams on a bye, their roster rating came back
+empty, `calibration()` hit its try/except and weeks 5-10 ran at the 0.60 fallback instead of
+~0.77. Fixed (each team's latest week; the driver now warns when a week sits on the fallback).
+Rescaled to 0.77 the first run's conclusions hold: miss 9.73 vs the line's 9.36 (+0.37 ± 0.26),
+disagreement slope +0.02 ± 0.33, 62-67, scheme still the one harmful piece (−0.104 ± 0.066),
+result-on-model slope 0.96 ± 0.18. Replay rows carry `cal_measured` too.
 
 ## One game, one number
 

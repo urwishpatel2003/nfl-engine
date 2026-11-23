@@ -60,6 +60,21 @@ PPG_SCALE = 4.5      # points/game per unit-talent z-score
 # [CAL_MIN, 1.0]. Same derivation as the constant — match the market's scale — just re-done
 # on every refresh instead of once in August.
 MARGIN_CALIBRATION = 0.60          # fallback while fewer than CAL_MIN_GAMES priced games exist
+# OWNER'S OVERRIDE (2026-11-23, "wire it at 0.9 and deploy"): the factor in use is 0.9, not the
+# measured ratio (0.77 that week) — the board's gaps are deliberately WIDER than the market's.
+# What it rests on: the Model record card re-priced the 41 frozen rows of weeks 9-11 and every
+# factor above 0.77 missed by less (0.9: -0.38 +- 0.13); favourites had beaten the line by 3.3
+# +- 1.6 in weeks 7-10 and 2.9 +- 2.8 in week 11 even as the books widened (average line 4.9 ->
+# 8.5); over 20 seasons a weeks 7-11 favourites run carries into weeks 12-18 (corr +0.46; the
+# seven hot seasons stayed +1.4 against the line, all seasons +0.6). What it does NOT rest on:
+# the 134-game season replay, where 0.9 is flat (+0.04 +- 0.07 miss, no gain in the record;
+# worse in weeks 2-6, better in weeks 7-10), and 2025, which was hot mid-season and reversed.
+# So it is a bet that favourites keep beating adjusted lines, sized at the cheap end (1.0-1.1
+# cleared the card too). Applies only when a measured ratio exists (never over the fallback).
+# The measured ratio still rides along (`margin_measured` -> ledger `cal_measured`) and the
+# Model record card grades every game with and without the override (`ledger_stats()["cal"]`).
+# Set to None to go back to the measured ratio; revisit before week 1 of next season.
+CAL_MARGIN_OVERRIDE = 0.9
 CAL_MIN, CAL_MIN_GAMES = 0.50, 12
 _CAL = None
 
@@ -101,6 +116,9 @@ def calibration() -> dict:
         else:
             sd_raw = float(np.std(raws)) or 1e-9
             out = {"margin": float(np.clip(np.std(lines) / sd_raw, CAL_MIN, 1.0)), "total": 1.0, "total_mean": None}
+            out["margin_measured"] = out["margin"]
+            if CAL_MARGIN_OVERRIDE is not None:
+                out["margin"] = float(CAL_MARGIN_OVERRIDE)
             if len(tots) >= CAL_MIN_GAMES:
                 sd_t = float(np.std(tots)) or 1e-9
                 out["total"] = float(np.clip(np.std(vtots) / sd_t, CAL_MIN, 1.0))
@@ -449,6 +467,7 @@ def project_game(home: str, away: str, neutral: bool = False, unit_adj: dict = N
             "pred_margin": round(final_margin, 1), "pred_total": round(total, 1),
             "raw_margin": round(raw_margin, 1), "raw_total": round(raw_total, 1), "total_source": total_src,
             "calibration": round(cal, 3), "total_calibration": round(c["total"], 3),
+            "calibration_measured": round(float(c.get("margin_measured", cal)), 3),
             "home_win_prob": round(wp, 3), "away_win_prob": round(1 - wp, 3),
             "units": {home: edges(home), away: edges(away)},
             "components": comps,

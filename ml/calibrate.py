@@ -69,7 +69,7 @@ STREAK_TO_ADOPT = 2         # consecutive weekly runs the rule must clear before
 # ── ledger dials (one block: this season's frozen record) ─────────────
 TALENT_W_CURRENT = 0.55     # ml/matchup_engine: raw_margin = 0.55·roster + 0.45·units
 TALENT_GRID = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85]
-CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # CAL_MARGIN's current value is read off the rows (0.80 as fitted)
+CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # current = the override in ml/matchup_engine when set, else the rows' median
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
 _UNIT_KEYS = ("base", "pass", "sack", "success", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
@@ -119,6 +119,24 @@ def ledger_predictions(l: pd.DataFrame, ws: list, cals: list, cal_cur: float) ->
     return d
 
 
+def _with_without(w: pd.DataFrame) -> dict:
+    """The same graded games with a piece (`pred`) and without it (`without`): error, record
+    against the line they were graded on, and the picks the piece flipped."""
+    line = pd.to_numeric(w["vegas_spread"], errors="coerce")
+    res, sw, so = np.sign(w["actual"] - line), np.sign(w["pred"] - line), np.sign(w["without"] - line)
+    okw, oko = (res != 0) & (sw != 0) & line.notna(), (res != 0) & (so != 0) & line.notna()
+    flip = okw & oko & (sw != so)
+    dd = (w["pred"] - w["actual"]).abs() - (w["without"] - w["actual"]).abs()
+    return {"n": int(len(w)),
+            "mae_with": round(float((w["pred"] - w["actual"]).abs().mean()), 2),
+            "mae_without": round(float((w["without"] - w["actual"]).abs().mean()), 2),
+            "diff": round(float(dd.mean()), 3),
+            "se": round(float(dd.std(ddof=1) / np.sqrt(len(dd))), 3) if len(dd) > 1 else None,
+            "ats_with_w": int((okw & (sw == res)).sum()), "ats_with_n": int(okw.sum()),
+            "ats_without_w": int((oko & (so == res)).sum()), "ats_without_n": int(oko.sum()),
+            "flips_n": int(flip.sum()), "flips_w": int((flip & (sw == res)).sum())}
+
+
 def ledger_stats() -> dict:
     """Statistics (not dials) off the frozen ledger: how many rows carry pieces, the home lean,
     and the line move on contest-graded weeks (live book at lock − pinned contest number, home
@@ -151,19 +169,18 @@ def ledger_stats() -> dict:
         w = g[(tp != 0) & g["pred"].notna()].copy()
         if len(w):
             w["without"] = w["pred"] - tp[w.index]
-            line = pd.to_numeric(w["vegas_spread"], errors="coerce")
-            res, sw, so = np.sign(w["actual"] - line), np.sign(w["pred"] - line), np.sign(w["without"] - line)
-            okw, oko = (res != 0) & (sw != 0) & line.notna(), (res != 0) & (so != 0) & line.notna()
-            flip = okw & oko & (sw != so)
-            dd = (w["pred"] - w["actual"]).abs() - (w["without"] - w["actual"]).abs()
-            out["trend"] = {"n": int(len(w)),
-                            "mae_with": round(float((w["pred"] - w["actual"]).abs().mean()), 2),
-                            "mae_without": round(float((w["without"] - w["actual"]).abs().mean()), 2),
-                            "diff": round(float(dd.mean()), 3),
-                            "se": round(float(dd.std(ddof=1) / np.sqrt(len(dd))), 3) if len(dd) > 1 else None,
-                            "ats_with_w": int((okw & (sw == res)).sum()), "ats_with_n": int(okw.sum()),
-                            "ats_without_w": int((oko & (so == res)).sum()), "ats_without_n": int(oko.sum()),
-                            "flips_n": int(flip.sum()), "flips_w": int((flip & (sw == res)).sum())}
+            out["trend"] = _with_without(w)
+        # The calibration override (ml/matchup_engine.CAL_MARGIN_OVERRIDE, owner's call 2026-11-23):
+        # rows written under it carry the measured factor too, so the same board is re-priced at
+        # the measured factor — only roster talent and the units scale, the rest is carried whole.
+        cm = pd.to_numeric(g.get("cal_measured"), errors="coerce") if "cal_measured" in g.columns else pd.Series(np.nan, index=g.index)
+        cu = pd.to_numeric(g["cal"], errors="coerce")
+        scaled = comps.map(lambda c: sum(float(c.get(k, 0.0) or 0.0) for k in ("roster",) + _UNIT_KEYS))
+        ov = g[cm.notna() & cu.notna() & ((cu - cm).abs() > 0.005) & g["pred"].notna()].copy()
+        if len(ov):
+            ov["without"] = ov["pred"] - scaled[ov.index] * (1 - cm[ov.index] / cu[ov.index])
+            out["cal"] = dict(_with_without(ov), used=round(float(cu[ov.index].median()), 2),
+                              measured=round(float(cm[ov.index].median()), 2))
     if "market_spread" in g.columns:
         m = g[g["market_spread"].notna() & g["vegas_spread"].notna() &
               ~g["line_source"].isin(["live", "nflverse"])].copy()
@@ -278,7 +295,10 @@ def run(log=print, write: bool = True) -> pd.DataFrame:
     lg = lg[lg["season"] == cur_season] if len(lg) else lg
     ledger_dials = []
     if len(lg) >= LEDGER_MIN_N:
-        cal_cur = round(float(lg["cal"].median()), 2)
+        from ml.matchup_engine import CAL_MARGIN_OVERRIDE
+        # the setting in use: the owner's override when one is set (rows written before it are
+        # re-priced at it like at any other candidate), else the factor the rows ran at
+        cal_cur = round(float(CAL_MARGIN_OVERRIDE if CAL_MARGIN_OVERRIDE is not None else lg["cal"].median()), 2)
         ld = ledger_predictions(lg, TALENT_GRID, sorted(set(CAL_GRID) | {cal_cur}), cal_cur)
         all_ = pd.Series(True, index=ld.index)
         ledger_dials = [("TALENT_W", TALENT_W_CURRENT, [(f"W{w}", w) for w in TALENT_GRID], f"W{TALENT_W_CURRENT}"),
