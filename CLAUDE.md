@@ -258,6 +258,34 @@ top-5 strip, a "Model pts" column on the PFF page. The standing check is on Mode
 week. If that does not favour it over a real sample, set `TREND_PTS = 0.0`. The weekly pull now
 ends with `python pff_trend.py` before `railway up`, or the term is silent that week.
 
+## FTN DVOA (display + a small term, 2026-11-24)
+
+The owner has an FTN subscription. `fetch_ftn_dvoa.py <capture> --season 2026` turns the member
+rankings JSON (read in the Browser pane, snippet in its docstring; his sign-in) into
+`data/processed/ftn_dvoa.parquet` + a dated copy in `ftn_dvoa_history/`. Licensed like PFF:
+git-ignored, the current table ships inside the deploy (`.railwayignore`), the raw downloads
+(`data/raw/ftn_dvoa/`, `ftn_dvoa_asof.csv` = DVOA as published after every week 2002-2026 from
+FTN's archive page) stay on the laptop. Part of the weekly pull, with PFF, before `railway up`.
+Shown as Off / Tot / Wtd DVOA and Def / ST DVOA columns on League Stats and the DVOA card on
+Matchup (`ml/dvoa.table` / `profile`).
+
+**In the model:** `W_DVOA` 1.0 x `z_dvoa` per team in the unit phase (`ml/matchup_engine`,
+component `dvoa`, its own Matchup row): WEIGHTED DVOA blended with last season's final by
+g/(g+K), z over the league, at the performance weight (results only, like sack and success).
+It measures what our units measure (corr 0.92) — a second opinion, not new information. Priced
+on DVOA exactly as published each week (scratchpad `dvoa/dvoa_test.py`, `dvoa_price.py`): the
+screen frame 2021-25 weighted DVOA −0.025 ± 0.024 (5 of 5 seasons); the engine replica W 0.5
+−0.013 ± 0.006, 1.0 −0.021 ± 0.011, 2.0 −0.028 ± 0.018 (5 of 5), 2026 −0.029 ± 0.031; moves
+toward the closing line. NOT an edge: 2003-25 (5,967 games) 50.8% against the spread; defence
+and special-teams DVOA added alone were worse. Week 12 pieces: 0.27 pts on average, 0.87 at
+most. With/without tile on Model record (`ledger_stats()["dvoa"]`).
+
+**It re-based the calibration override 0.9 -> 0.85.** The term widened the raw margin 6%
+(measured ratio 0.752 -> 0.709); a fixed factor does not absorb that, so 0.85 on the new raw
+margin is the SAME board width as the owner's 0.9 (verified: sd of the scaled part 5.35 before
+and after). Any change to the raw margin's spread needs the same re-basing while the override
+is on — compare `margin_measured` before and after.
+
 ## Unit-phase passing weights (2026-11-11)
 
 `ml/matchup_engine._raw_project`: pass offence z at `W_PASS_OFF` 0.8, pass DEFENCE z at
@@ -317,7 +345,8 @@ standard error on BOTH blocks in two consecutive weekly runs. The job NEVER move
 hand when the card says so. Engine-level dials (QB-out penalty, PFF dial, roster prior) cannot
 be replayed over past seasons and stay on the manual 2026 replay harness.
 
-**The market calibration runs at 0.9 by the owner's override since 2026-11-23**
+**The market calibration runs on the owner's override since 2026-11-23 (0.9; re-based to 0.85
+on 2026-11-24 when the DVOA term widened the raw margin — same board width, see FTN DVOA)**
 (`ml/matchup_engine.CAL_MARGIN_OVERRIDE`; "wire it at 0.9 and deploy"). The factor (final = hfa +
 cal x (talent + units), the rest carried whole) is normally MEASURED every refresh as market sd /
 raw model sd over the season's priced games (0.77 that week), so the board's gaps are as wide as
@@ -372,7 +401,8 @@ from the live depth chart on every refresh, the roster the model reads. The full
 `ml.refresh` → `update_sources.py` → `python -m ml.weather --archive 2026` (replaces only the
 seasons named, since the same day it wiped 2021-25 and had to be restored from git) → ESPN win
 rates in the Browser pane (`fetch_espn_winrates.py`; the article's "Through Week N" stamp ran a
-week behind on 2026-11-17, pass `--through`) → the PFF pull → `pff_trend.py` → `railway up`.
+week behind on 2026-11-17, pass `--through`) → the PFF pull → `pff_trend.py` → the FTN DVOA pull
+(`fetch_ftn_dvoa.py`) → `railway up`.
 
 **A data update can switch a rule on.** `team_styles` reads FTN for play-action / motion /
 blitzer rates; with no 2026 charting those were empty, so the two scheme rules built on them

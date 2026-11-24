@@ -74,7 +74,13 @@ MARGIN_CALIBRATION = 0.60          # fallback while fewer than CAL_MIN_GAMES pri
 # The measured ratio still rides along (`margin_measured` -> ledger `cal_measured`) and the
 # Model record card grades every game with and without the override (`ledger_stats()["cal"]`).
 # Set to None to go back to the measured ratio; revisit before week 1 of next season.
-CAL_MARGIN_OVERRIDE = 0.9
+# RE-BASED 0.9 -> 0.85 on 2026-11-24, same board width: the DVOA term (W_DVOA below) widened the
+# RAW margin by 6% (measured ratio 0.752 -> 0.709 on the same games), and a fixed factor does not
+# absorb that the way the measured one does. 0.9 x 0.709 / 0.752 = 0.85 keeps the gaps exactly as
+# wide as the 0.9 the owner chose; leaving 0.9 would have stretched his board a further 6% as a
+# side effect of an unrelated change. Any later change to the raw margin's spread needs the same
+# re-basing (compare `margin_measured` before and after).
+CAL_MARGIN_OVERRIDE = 0.85
 CAL_MIN, CAL_MIN_GAMES = 0.50, 12
 _CAL = None
 
@@ -223,6 +229,18 @@ W_PASS_OFF = 0.8
 W_PASS_DEF = 0.4
 W_SACK = 0.4
 W_PASS_SUCCESS = 0.6
+# W_DVOA (2026-11-24, owner: "chase the 0.02"): FTN's WEIGHTED DVOA as one more piece of the unit
+# phase — W_DVOA x z_dvoa per team (ml/dvoa.py: blended with last season's final by g/(g+K),
+# z over the league, scaled by the performance weight like the sack and success terms; no
+# roster-talent counterpart). It measures what our own units measure (corr 0.92), so it is a
+# second opinion, not new information: on the engine replica (1,359 games 2021-25, leave-one-
+# season-out) W 0.5 is −0.013 ± 0.006, 1.0 −0.021 ± 0.011, 2.0 −0.028 ± 0.018, 3.0 −0.030 ±
+# 0.023 — better in all five seasons up to 3, and −0.029 ± 0.031 on 2026 weeks 1-11. 1.0 takes
+# two thirds of what is there at the best ratio to its noise. Nothing against the spread
+# (2003-25: 50.8%). The replica refits the overall scale; the engine does not, so the term
+# widens the raw unit margin a little — the MEASURED calibration absorbs that, the fixed 0.9
+# override does not — hence its re-basing 0.9 -> 0.85 the same day (note at CAL_MARGIN_OVERRIDE).
+W_DVOA = 1.0
 
 
 def team_units() -> pd.DataFrame:
@@ -333,6 +351,12 @@ def team_units() -> pd.DataFrame:
     # weight as the other units, nothing in its place for the rest
     u["z_off_sack"] = w_off * u["z25_off_sack"]
     u["z_off_psucc"] = w_off * u["z25_off_psucc"]      # pass success rate: results only, like sack avoidance
+    try:                                              # FTN weighted DVOA: results only, at the mean performance weight
+        from ml.dvoa import z_dvoa
+        _zd = z_dvoa(u.index)
+    except Exception:
+        _zd = None
+    u["z_dvoa"] = ((w_off + w_def) / 2.0) * _zd.reindex(u.index).fillna(0.0) if _zd is not None else 0.0
     u["z_st"] = u["z25_st"]                          # ST has high continuity (kickers)
     u["z_coaching"] = tal["t_coach"]                 # coaching already multi-year in squad
 
@@ -394,6 +418,7 @@ def _raw_project(home: str, away: str, neutral: bool = False, unit_adj: dict = N
                           + W_PASS_OFF * (uz(deff, "z_def_pass") - float(u.loc[deff, "z_def_pass"]))),
             "sack": float(W_SACK * float(u.loc[off, "z_off_sack"])) if "z_off_sack" in u.columns else 0.0,
             "success": float(W_PASS_SUCCESS * float(u.loc[off, "z_off_psucc"])) if "z_off_psucc" in u.columns else 0.0,
+            "dvoa": float(W_DVOA * float(u.loc[off, "z_dvoa"])) if "z_dvoa" in u.columns else 0.0,
             "rush": float(0.8 * 0.6 * (uz(off, "z_off_rush") + uz(deff, "z_def_rush"))),
             "st": float(u.loc[off, "st"]),
             "coaching": float(0.4 * u.loc[off, "z_coaching"]),
@@ -408,7 +433,7 @@ def _raw_project(home: str, away: str, neutral: bool = False, unit_adj: dict = N
     # home-positive pieces of the RAW margin: roster talent (its own HFA held out) and the
     # unit-matchup phases (HFA held out of them too) — HFA is reported once, as itself
     parts = {"roster": 0.55 * (roster["pred_margin"] - hfa),
-             **{k: 0.45 * (ph_parts[k] - pa_parts[k]) for k in ("base", "pass", "sack", "success", "rush", "st", "coaching")},
+             **{k: 0.45 * (ph_parts[k] - pa_parts[k]) for k in ("base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching")},
              "hfa": hfa}
     return {"raw_margin": raw_margin, "hfa": hfa, "total": total, "u": u, "parts": parts}
 

@@ -72,7 +72,7 @@ TALENT_GRID = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85]
 CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # current = the override in ml/matchup_engine when set, else the rows' median
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
-_UNIT_KEYS = ("base", "pass", "sack", "success", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
+_UNIT_KEYS = ("base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
 _REST_KEYS = ("injuries", "lineup", "scheme", "context", "trend")   # carried whole; "trend" since 2026-11-10 (ml/trend.py)
 
 
@@ -170,6 +170,12 @@ def ledger_stats() -> dict:
         if len(w):
             w["without"] = w["pred"] - tp[w.index]
             out["trend"] = _with_without(w)
+        # The DVOA term (ml/matchup_engine.W_DVOA, 2026-11-24): the stored component is what it added
+        dvp = comps.map(lambda c: float(c.get("dvoa", 0.0) or 0.0))
+        wd = g[(dvp != 0) & g["pred"].notna()].copy()
+        if len(wd):
+            wd["without"] = wd["pred"] - dvp[wd.index]
+            out["dvoa"] = _with_without(wd)
         # The calibration override (ml/matchup_engine.CAL_MARGIN_OVERRIDE, owner's call 2026-11-23):
         # rows written under it carry the measured factor too, so the same board is re-priced at
         # the measured factor — only roster talent and the units scale, the rest is carried whole.

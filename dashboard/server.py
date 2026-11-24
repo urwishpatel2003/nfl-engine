@@ -435,6 +435,12 @@ _OFF_COLS = [
      "tip": "Run blocking in points per game vs a league-average line: yards before contact per carry (PFR) × 0.15 EPA per yard. Positive = the blockers add yards before the back is touched."},
     {"key": "pen",     "label": "Pen/G",      "src": "off_penalties_pg", "better": "lo", "dec": 1, "pct": False,
      "tip": "Offensive penalties per game (false starts, holding — negated plays included). Lower = more disciplined."},
+    {"key": "dvoa", "label": "Off DVOA", "src": "dvoa_off", "better": "hi", "dec": 1, "pct": False,
+     "tip": "FTN's offensive DVOA, percent: every play's value against a league-average play in the same situation, adjusted for the defences faced. As FTN publishes it (season to date, no blend with last season); the week it runs through is on the Matchup card."},
+    {"key": "dvoa_tot", "label": "Tot DVOA", "src": "dvoa_total", "better": "hi", "dec": 1, "pct": False,
+     "tip": "FTN's total DVOA, percent: offence minus defence plus special teams. A second opinion on team strength next to our own opponent-adjusted numbers (their margins correlate 0.92)."},
+    {"key": "dvoa_w", "label": "Wtd DVOA", "src": "dvoa_wtotal", "better": "hi", "dec": 1, "pct": False,
+     "tip": "FTN's weighted DVOA, percent: total DVOA with earlier games counting gradually less. This is the number the model reads (a small term of the margin since 2026-11-24)."},
 ]
 # NOTE on defense EPA sign: team_styles stores def_epa_per_* already NEGATED
 # (def_epa_per_play = -mean(EPA), so HIGHER = better defense) and def_success_rate as a
@@ -464,6 +470,10 @@ _DEF_COLS = [
      "tip": "Run defense at the line in points per game: yards before contact allowed per carry (PFR) × 0.15 EPA per yard, vs league average. Positive = the front meets the back early."},
     {"key": "pen",     "label": "Pen/G",      "src": "def_penalties_pg", "better": "lo", "dec": 1, "pct": False,
      "tip": "Defensive penalties per game (offsides, DPI, holding — negated plays included). Lower = more disciplined."},
+    {"key": "dvoa", "label": "Def DVOA", "src": "dvoa_def", "better": "lo", "dec": 1, "pct": False,
+     "tip": "FTN's defensive DVOA, percent: value ALLOWED per play against a league-average play in the same situation, adjusted for the offences faced. Negative = better. As FTN publishes it (season to date)."},
+    {"key": "dvoa_st", "label": "ST DVOA", "src": "dvoa_st", "better": "hi", "dec": 1, "pct": False,
+     "tip": "FTN's special-teams DVOA, percent: kicks, punts and returns against average, adjusted for stadium and weather. Display only — added to the model it made predictions slightly worse."},
 ]
 
 
@@ -566,6 +576,13 @@ def api_league_stats():
     lt = line_table(season, blend=not raw)              # OL / DL points per game (ml/line)
     if len(lt):
         sub = sub.merge(lt[[c for c in lt.columns if c.startswith("line_")]], left_on="team", right_index=True, how="left")
+    try:                                                # FTN DVOA columns (ml/dvoa): only for the season the table covers
+        from ml.dvoa import table as _dvoa_table
+        dv = _dvoa_table()
+        if dv is not None and int(dv["season"].iloc[0]) == season:
+            sub = sub.merge(dv[["total", "wtotal", "off", "def", "st"]].add_prefix("dvoa_"), left_on="team", right_index=True, how="left")
+    except Exception as e:
+        print(f"[dvoa] league stats columns skipped: {e}", flush=True)
     meta = team_meta()
     scoring = _scoring_avgs(season, blend=not raw)
     st = season_state()
@@ -1952,6 +1969,12 @@ def api_matchup_full():
     res["simulation"] = simulate(res["pred_margin"], res["pred_total"])
     res["situational"] = _matchup_situational(home, away, season)
     res["line"] = {home: _line_profile(home, season), away: _line_profile(away, season)}   # trenches card (rating only)
+    try:                                                # FTN DVOA card (ml/dvoa)
+        from ml.dvoa import profile as _dvoa_profile
+        from ml.matchup_engine import W_DVOA as _W_DVOA
+        res["dvoa"] = {home: _dvoa_profile(home), away: _dvoa_profile(away), "weight": _W_DVOA}
+    except Exception:
+        res["dvoa"] = None
     res["h2h"] = _head_to_head(home, away)
     res["betting"] = _matchup_betting(res, sched, board)
     res["conditions"] = sched
@@ -2284,6 +2307,7 @@ def _slate_sig() -> str:
     names += [PROC / n for n in ("team_styles.parquet", "pff_grades.parquet", "pff_grades_2025.parquet",
                                  "pff_scheme_receiving.parquet", "pff_scheme_defense.parquet",   # coverage clash inputs
                                  "pff_trend_teams.parquet",                                      # the trend term (ml/trend.py)
+                                 "ftn_dvoa.parquet",                                             # the DVOA term (ml/dvoa.py)
                                  "composite_scores.parquet", "coaching_scores.parquet", "situational_stats.parquet")]
     # content digests, not mtimes: every deploy re-copies the curated files onto the volume
     # with fresh timestamps, which would invalidate the cache on each deploy for nothing
@@ -3117,6 +3141,7 @@ def clear_caches(scope: str = "full"):
                       ("ml.projections", "_REGULAR_CACHE"),   # regular starter moves with each week's starts
                       ("ml.projections", "_PASS_LEVEL_CACHE"),   # team passing level moves with each week's plays
                       ("ml.availability", "_WEEK_CACHE"),       # pinned availability: the predicted week rolls
+                      ("ml.dvoa", "_CACHE"),                    # the FTN DVOA table arrives with a deploy
                       ("ml.trend", "_CACHE"),                   # the PFF trend table arrives with a deploy / upload
                       ("ml.matchup_context", "_ABS_CACHE"),     # missing starters: snaps, charts and reports all move
                       ("ml.squad", "_COACH_CUR")]:          # in-season coaching score moves with games played

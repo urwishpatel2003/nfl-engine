@@ -37,3 +37,11 @@ data/processed/pff_history/
 # locally rendered social posts (the server renders its own on the volume)
 data/processed/social/
 data/processed/social_posts.jsonl
+
+# FTN DVOA (licensed like the PFF tables): the current table ships with the deploy, the
+# dated copies and the raw downloads stay on the laptop
+!data/processed/ftn_dvoa.parquet
+data/processed/ftn_dvoa_history/
+data/raw/ftn_dvoa/
+data/raw/ftn_dvoa_asof.csv
+data/raw/ftn_dvoa_games.parquet

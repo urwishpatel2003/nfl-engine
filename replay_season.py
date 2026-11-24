@@ -93,6 +93,31 @@ def _pff_asof(season: int, week: int) -> tuple:
     return out, leak
 
 
+def _dvoa_asof(season: int, week: int) -> pd.DataFrame | None:
+    """The FTN DVOA table as it stood before `week`, in ftn_dvoa.parquet's shape, from the
+    'as of week X' archive (data/raw/ftn_dvoa_asof.csv, licensed, local). None without the
+    archive — the replay then reads today's table, which leaks, so say so in that case."""
+    p = RAW / "ftn_dvoa_asof.csv"
+    if not p.exists():
+        print("  [replay] no DVOA archive: the DVOA term uses TODAY'S table (leak)", flush=True)
+        return None
+    d = pd.read_csv(p)
+    d = d[d["total"].notna()].copy()
+    d["team"] = d["team"].replace({"JAC": "JAX", "LAR": "LA", "LARM": "LA", "LACH": "LAC"})
+    cur = d[(d["season"] == season) & (d["after_week"] < week)].sort_values("after_week").groupby("team").tail(1)
+    pri = d[d["season"] == season - 1].sort_values("after_week").groupby("team").tail(1).set_index("team")
+    if cur.empty:
+        return None
+    out = pd.DataFrame({"season": season, "team": cur["team"].values, "through_week": cur["after_week"].astype(int).values,
+                        "w_l": cur["wl"].astype(str).values,
+                        "games": [sum(int(x) for x in str(v).split("-") if x.isdigit()) for v in cur["wl"]]})
+    for c in ("total", "wtotal", "off", "def", "st"):
+        out[c] = cur[c].astype(float).values * 100.0
+    out["prior_wtotal"] = [float(pri["wtotal"].get(t, float("nan"))) * 100.0 for t in out["team"]]
+    out["prior_total"] = [float(pri["total"].get(t, float("nan"))) * 100.0 for t in out["team"]]
+    return out
+
+
 def install_asof(season: int, week: int, weekly_rosters: str | None) -> tuple:
     """Make every later pandas.read_parquet in THIS process see the inputs as of `week`.
     Returns (cutoff timestamp, whether a PFF piece had no snapshot old enough). Call before
@@ -111,6 +136,10 @@ def install_asof(season: int, week: int, weekly_rosters: str | None) -> tuple:
         overlay[f"rosters_{season}.parquet"] = tmp / "roster.parquet"
     pff, pff_leak = _pff_asof(season, week)
     overlay.update(pff)
+    dv = _dvoa_asof(season, week)                          # FTN DVOA as published before this week
+    if dv is not None:
+        dv.to_parquet(tmp / "ftn_dvoa.parquet", index=False)
+        overlay["ftn_dvoa.parquet"] = tmp / "ftn_dvoa.parquet"
 
     orig = pd.read_parquet
 

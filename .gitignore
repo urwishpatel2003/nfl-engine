@@ -48,3 +48,5 @@ data/processed/replay_*.parquet
 data/raw/ftn_dvoa/
 data/raw/ftn_dvoa_asof.csv
 data/raw/ftn_dvoa_games.parquet
+data/processed/ftn_dvoa.parquet
+data/processed/ftn_dvoa_history/
