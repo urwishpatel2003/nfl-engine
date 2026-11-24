@@ -243,7 +243,10 @@ results-based version (last three games vs season) added nothing over 2021-25 (t
 
 **It is WIRED IN, on the owner's call** (2026-11-10: "i want to wire it in ... make the wired in
 numbers stand out"), not on established evidence. `ml/trend.py`: pts = clip(`TREND_PTS` 0.07 ×
-(home trend − away trend), ±`TREND_CAP` 1.5), overall-grade trend, added in `_predict_scheduled`
+(home trend − away trend), ±`TREND_CAP` 2.0 — 1.5 until 2026-11-24, when the owner raised it
+after the Model record tile read 16-11 with / 15-12 without; the same day's tests (opponent-adjusted
+trend, cover-margin over 20 seasons, see `docs/DATA_MAP.md`) pointed the other way and he was told),
+overall-grade trend, added in `_predict_scheduled`
 as the component `trend` (carried whole, split across the two scores so the total is untouched),
 ONLY in the week right after the snapshot (a skipped pull switches it off) and 0 for a team with
 no game in the stretch. 0.07 is half the measured slope on purpose. Week 10 of 2026: it moved 13

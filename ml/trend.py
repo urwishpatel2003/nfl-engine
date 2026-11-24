@@ -24,8 +24,15 @@ So the two constants are deliberately conservative judgment calls, not fits:
   TREND_PTS 0.07  half the measured slope — an estimate 1.5 standard errors from zero on two
                   weeks is shrunk, not taken at face value. At 0.142 Vikings at Packers in
                   week 10 (trend gap 51) would have moved 7 points on one week of grades.
-  TREND_CAP 1.5   the most one game may move. Week 10: mean |gap| 18 grade points → 1.3 pts
-                  before the cap, which binds on 4 of 14 games.
+  TREND_CAP 2.0   the most one game may move. It was 1.5 from the wiring (week 10: mean |gap| 18
+                  grade points → 1.3 pts before the cap, binding on 4 of 14 games) until
+                  2026-11-24, when the OWNER raised it to 2.0 ("increase it to 2") after reading
+                  the Model record tile (16-11 with the term, 15-12 without, error −0.113 ± 0.207
+                  on 27 games). Not a measurement: the same day's tests said the opposite way —
+                  slope +0.058 ± 0.072 on 46 games (below TREND_PTS), the step is mostly that
+                  game's margin-vs-line (r 0.69), which over 4,285 games of 2006-25 predicts
+                  nothing (48.5%), and the part the score does not explain is 24-22. He was told;
+                  the tile decides. Week 12: six games were at the old cap, five move further.
 Guards:
   - only the week RIGHT AFTER the snapshot (week == through_week + 1): a trend is one stretch
     old; if a pull is skipped the term switches itself off instead of running on stale grades
@@ -47,7 +54,7 @@ ROOT = Path(__file__).parent.parent
 PATH = ROOT / "data" / "processed" / "pff_trend_teams.parquet"
 
 TREND_PTS = 0.07          # margin points per grade point of (home trend − away trend) — see docstring
-TREND_CAP = 1.5           # most one game may move, points
+TREND_CAP = 2.0           # most one game may move, points (1.5 until 2026-11-24 — see docstring)
 TREND_CAT = "grades_overall"
 
 _CACHE = None             # cleared by dashboard/server.clear_caches after a refresh / upload
