@@ -149,7 +149,10 @@ Odds-API line and nflverse (`line_source` "circa"), so the slate, top-5, ledger 
 all grade against the contest numbers. The top five is the SATURDAY board: Thursday/pre-lock
 games are not eligible (owner, 2026-10-23, after a one-day trial of including them;
 `TOP5_INCLUDE_EARLY=1` lets them in), and `ml.ledger.unrank_early` strips any rank a frozen
-early row carries. A pick whose game is already final shows its result on the social post.
+early row carries. A single week can open its early games by weekday in `TOP5_EARLY_WEEKS`
+(`dashboard/server.py`; Thanksgiving 2026, week 12: Thursday and Friday, owner 2026-11-24, the
+Wednesday game stays out) — such a game freezes at its kickoff with its rank and the live games
+fill the rest; the entry expires with its week, add a new one only when the owner says so. A pick whose game is already final shows its result on the social post.
 
 **Pinned availability.** The injury report and the roster release lag real transactions by a
 day or more (Jackson's IR placement, 2026-11-03). `ml/availability.py` pins a player as

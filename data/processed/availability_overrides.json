@@ -7,6 +7,14 @@
    "note": "placed on IR 2026-11-03 (owner); nflverse roster release still ACT",
    "team": "BAL",
    "to_week": null
+  },
+  "00-0039851": {
+   "from_week": 12,
+   "label": "OUT",
+   "name": "Drake Maye",
+   "note": "",
+   "team": "NE",
+   "to_week": null
   }
  }
 }

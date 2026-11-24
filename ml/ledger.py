@@ -135,12 +135,13 @@ def week_lock_time(games: list) -> datetime | None:
     return sat
 
 
-def unrank_early(season: int, week: int | None = None) -> int:
+def unrank_early(season: int, week: int | None = None, keep: set | None = None) -> int:
     """Strip pick_rank / pick_tier from rows whose game kicked off BEFORE its week's lock
     (Thursday night, Friday/Saturday internationals). The top five is the Saturday board; an
     early game's row is frozen at its own kickoff and so could carry a rank from the time the
     early-games-eligible rule was on (2026-10-22, one day). The pick, line and result stay —
-    only the rank goes, so the all-games record is untouched. `week` limits the sweep to one
+    only the rank goes, so the all-games record is untouched. `keep` is a set of game_ids whose
+    early rows are ELIGIBLE this week (dashboard TOP5_EARLY_WEEKS) and keep their rank. `week` limits the sweep to one
     week: the server passes the CURRENT week so the published record of earlier weeks is never
     rewritten by a rule change (week 2's DET@BUF Thursday row carries a rank from before the
     rule existed — the owner decides on that one). Idempotent. Returns rows changed."""
@@ -167,6 +168,8 @@ def unrank_early(season: int, week: int | None = None) -> int:
         if lock > anchor - timedelta(hours=2):
             lock = anchor - timedelta(hours=2)
         for idx, ko in zip(rows.index, kos):
+            if keep and df.at[idx, "game_id"] in keep:
+                continue
             if ko is not None and ko < lock and pd.notna(df.at[idx, "pick_rank"]):
                 df.at[idx, "pick_rank"] = None
                 df.at[idx, "pick_tier"] = None

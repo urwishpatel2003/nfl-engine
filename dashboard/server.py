@@ -2089,6 +2089,26 @@ def _rank_top5(games: list, taken: list) -> None:
         g["pick_tier"] = "edge" if abs(g["edge"]) >= MIN_EDGE else "fill"
 
 
+# Weeks whose EARLY games are eligible for the top five, by weekday of the game — the owner's
+# call, one week at a time; every other week keeps the Saturday-board rule. Thanksgiving 2026
+# (2026-11-24): "For this week you can use thursday and friday games for top 5 picks" — the
+# Wednesday game (Packers at Rams) stays out. An eligible early game freezes at its own kickoff
+# with the rank it holds then; the live games keep filling the remaining ranks until the lock.
+TOP5_EARLY_WEEKS = {(2026, 12): ("Thursday", "Friday")}
+
+
+def _early_ok(g: dict) -> bool:
+    """Is this pre-lock game allowed on the top five (TOP5_EARLY_WEEKS, or the blanket env switch)?"""
+    if os.environ.get("TOP5_INCLUDE_EARLY") == "1":
+        return True
+    try:
+        season, week = (int(x) for x in str(g.get("game_id")).split("_")[:2])
+        days = TOP5_EARLY_WEEKS.get((season, week))
+        return bool(days) and pd.Timestamp(g.get("gameday")).day_name() in days
+    except Exception:
+        return False
+
+
 def _mark_early(games: list) -> None:
     """Flag games that kick off BEFORE the week's Saturday-morning lock (Thursday night,
     Friday/Saturday internationals) as early=True. They stay on the slate and in the
@@ -2099,10 +2119,12 @@ def _mark_early(games: list) -> None:
         lock = week_lock_time(games)
         for g in games:
             ko = kickoff_utc(g.get("gameday"), g.get("gametime"))
-            g["early"] = bool(lock is not None and ko is not None and ko < lock)
+            pre = bool(lock is not None and ko is not None and ko < lock)
+            g["early_ok"] = pre and _early_ok(g)       # pre-lock but eligible this week (TOP5_EARLY_WEEKS)
+            g["early"] = pre and not g["early_ok"]
     except Exception:
         for g in games:
-            g["early"] = False
+            g["early"] = False; g["early_ok"] = False
 
 
 def _reg_weeks(season: int):
@@ -2148,7 +2170,8 @@ def lock_current_week() -> str:
         _lock_picks(season, week, slate["games"])
         if os.environ.get("TOP5_INCLUDE_EARLY") != "1":
             from ml.ledger import unrank_early
-            n = unrank_early(season, week)            # the Saturday-board rule, applied to this week's frozen early rows too
+            keep = {g.get("game_id") for g in slate["games"] if g.get("early_ok")}   # eligible this week: their rank stays
+            n = unrank_early(season, week, keep=keep)  # the Saturday-board rule, applied to this week's frozen early rows too
             if n:
                 print(f"[ledger] unranked {n} pre-lock row(s)", flush=True)
         return f"locked {season} wk{week}"
