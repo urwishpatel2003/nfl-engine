@@ -43,3 +43,8 @@ data/raw/weather_forecast.parquet
 
 # replay_season.py output (rebuildable diagnostic)
 data/processed/replay_*.parquet
+
+# FTN DVOA downloads (licensed subscriber data, like pff_*): local only
+data/raw/ftn_dvoa/
+data/raw/ftn_dvoa_asof.csv
+data/raw/ftn_dvoa_games.parquet
