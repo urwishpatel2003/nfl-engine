@@ -2173,7 +2173,8 @@ def _lock_picks(season: int, week: int, games: list) -> None:
     current season is a live record; browsing old seasons must not write history."""
     try:
         from ml.ledger import record
-        record(season, week, games)
+        # eligible early games (TOP5_EARLY_WEEKS): a ranked one locks on its game day
+        record(season, week, games, early_lock={g.get("game_id") for g in games if g.get("early_ok")})
     except Exception as e:
         print(f"[ledger] lock failed {season} wk{week}: {e}")
 
@@ -2256,9 +2257,12 @@ def _overlay_locked(season: int, games: list) -> None:
             gid = g.get("game_id")
             ko = kickoff_utc(g.get("gameday"), g.get("gametime"))
             started = g.get("final") or (ko is not None and now >= ko)
-            if not (started or week_frozen) or gid not in rows.index:
+            if gid not in rows.index:
                 continue
             r = rows.loc[gid]
+            game_locked = bool(r.get("game_locked")) if "game_locked" in rows.columns and pd.notna(r.get("game_locked")) else False
+            if not (started or week_frozen or game_locked):
+                continue
             for k in _LOCK_FIELDS:
                 v = r.get(k)
                 g[k] = None if (v is None or (isinstance(v, float) and np.isnan(v))) else v

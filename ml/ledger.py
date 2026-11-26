@@ -55,7 +55,10 @@ COLS = ["game_id", "season", "week", "home", "away", "kickoff_utc", "locked_at",
         "market_spread", "components", "cal",
         # since 2026-11-23: the MEASURED calibration beside the one used (an owner's override
         # runs the board at 0.9) so the record can be graded with and without the override
-        "cal_measured"]
+        "cal_measured",
+        # since 2026-11-26: an eligible early game (Thanksgiving week) that held a top-five rank on
+        # its game day is locked THEN, row by row, ahead of the week's Saturday lock
+        "game_locked"]
 
 
 # ── time / odds helpers ───────────────────────────────────────────────
@@ -107,7 +110,7 @@ def load() -> pd.DataFrame:
             df = pd.read_parquet(LEDGER)
             for c in COLS:                              # ledgers written before a column existed
                 if c not in df.columns:
-                    df[c] = False if c == "frozen" else None
+                    df[c] = False if c in ("frozen", "game_locked") else None
             return df
         except Exception:
             pass
@@ -179,13 +182,22 @@ def unrank_early(season: int, week: int | None = None, keep: set | None = None) 
     return changed
 
 
-def record(season: int, week: int, games: list, now: datetime | None = None) -> int:
+EARLY_LOCK_HOURS = 12.0     # an eligible, ranked early game locks this long before its kickoff (its game day)
+
+
+def record(season: int, week: int, games: list, now: datetime | None = None, early_lock: set | None = None) -> int:
     """Upsert a computed slate into the ledger. Returns rows written.
 
     Before the week's lock time every not-yet-kicked-off game is re-written on each call
     (lines and injuries are still moving, the board is provisional). From the lock time
     on, the week is FROZEN: existing rows are never overwritten; only a game missing from
-    the ledger is added, once. A game that has kicked off is never written either way."""
+    the ledger is added, once. A game that has kicked off is never written either way.
+
+    `early_lock` (game_ids): pre-lock games allowed on the top five this week (dashboard
+    TOP5_EARLY_WEEKS). One of them that holds a pick_rank within EARLY_LOCK_HOURS of its kickoff
+    is written once more with game_locked=True and never rewritten after — the owner's
+    "lock today's games before start time if on the board" (2026-11-26): the contest entry for
+    a Thursday game is made on the day, so the pick must not drift until the whistle."""
     now = now or datetime.now(timezone.utc)
     lock_at = week_lock_time(games)
     frozen = bool(lock_at is not None and now >= lock_at)
@@ -199,6 +211,9 @@ def record(season: int, week: int, games: list, now: datetime | None = None) -> 
         keep = set(old.loc[wk, "game_id"])
     else:
         keep = set()
+    if len(old) and "game_locked" in old.columns:           # rows locked on their own game day stay as written
+        gl = old[(old["season"] == int(season)) & (old["week"] == int(week)) & old["game_locked"].fillna(False).astype(bool)]
+        keep |= set(gl["game_id"])
     rows = []
     for g in games:
         if g.get("pred_margin") is None or not g.get("game_id"):
@@ -236,6 +251,8 @@ def record(season: int, week: int, games: list, now: datetime | None = None) -> 
             "components": json.dumps(g["components"]) if isinstance(g.get("components"), dict) else None,
             "cal": g.get("cal"),
             "cal_measured": g.get("cal_measured"),
+            "game_locked": bool(early_lock and g["game_id"] in early_lock and g.get("pick_rank")
+                                and (ko - now).total_seconds() <= EARLY_LOCK_HOURS * 3600),
         })
     if not rows:
         return 0
