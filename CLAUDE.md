@@ -404,7 +404,7 @@ from the live depth chart on every refresh, the roster the model reads. The full
 seasons named, since the same day it wiped 2021-25 and had to be restored from git) → ESPN win
 rates in the Browser pane (`fetch_espn_winrates.py`; the article's "Through Week N" stamp ran a
 week behind on 2026-11-17, pass `--through`) → the PFF pull → `pff_trend.py` → the FTN DVOA pull
-(`fetch_ftn_dvoa.py`) → `railway up`.
+(`fetch_ftn_dvoa.py`) → `python backup_ledger.py` → `railway up`.
 
 **A data update can switch a rule on.** `team_styles` reads FTN for play-action / motion /
 blitzer rates; with no 2026 charting those were empty, so the two scheme rules built on them
@@ -454,6 +454,27 @@ empty, `calibration()` hit its try/except and weeks 5-10 ran at the 0.60 fallbac
 Rescaled to 0.77 the first run's conclusions hold: miss 9.73 vs the line's 9.36 (+0.37 ± 0.26),
 disagreement slope +0.02 ± 0.33, 62-67, scheme still the one harmful piece (−0.104 ± 0.066),
 result-on-model slope 0.96 ± 0.18. Replay rows carry `cal_measured` too.
+
+## The server's records, and the ledger loss of 2026-11-26
+
+`picks_ledger.parquet` (the season's frozen picks), `calibration.parquet`, `kalshi_exposure.jsonl` and
+`social_posts.jsonl` exist ONLY on the Railway volume; the plan has no volume backups. On 2026-11-26 a
+deploy shipped the laptop's ledger (it had gained a column, `game_locked`, from a local test) and
+`dashboard/seed.py`'s schema-upgrade branch copied it over the volume's: eleven weeks of game-by-game
+record were lost for good. What stands now:
+- `seed.py` never replaces `_SERVER_RECORDS` from the image, and `.railwayignore` keeps the laptop's
+  ledger, calibration log, slate cache and replay files out of the upload.
+- `python backup_ledger.py` pulls the server's records into `data/backups/` (git-tracked). Run it in
+  the weekly round BEFORE `railway up` and before any deploy that changes the ledger's columns.
+- The volume is readable and writable from the laptop: `railway volume files -v nfl-engine-volume
+  list|download|upload` (Git Bash: `MSYS_NO_PATHCONV=1`). Never test locally in a way that writes
+  `data/processed/picks_ledger.parquet` and then assume it stays on the laptop.
+- `data/processed/record_baseline.json` (git-managed) holds the season totals through week 11 as the
+  page showed them (owner: top five 33-20-2, all games 86-71-5; trend and line-move tiles from his
+  screenshots). `ml.ledger.grade` and `ml.calibrate.ledger_stats` count those plus every later week.
+  The ledger rows of weeks 1-11 are REBUILT from laptop builds (column `recon`; about one pick in
+  nine differs from what was frozen, week 6 was built after its games) and are shown as such on
+  Model record — they are not what the totals were graded on. Do not re-derive the totals from them.
 
 ## One game, one number
 

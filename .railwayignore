@@ -53,3 +53,6 @@ data/processed/calibration.parquet
 data/processed/slate_cache/
 data/processed/kalshi_exposure.jsonl
 data/processed/replay_*.parquet
+
+# dated copies of the server's records (backup_ledger.py): laptop + git only
+data/backups/
