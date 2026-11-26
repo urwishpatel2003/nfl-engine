@@ -45,3 +45,11 @@ data/processed/ftn_dvoa_history/
 data/raw/ftn_dvoa/
 data/raw/ftn_dvoa_asof.csv
 data/raw/ftn_dvoa_games.parquet
+
+# the SERVER'S OWN RECORDS and caches: the laptop's copies must never travel with a deploy
+# (2026-11-26: a laptop ledger overwrote the season's pick record on the volume)
+data/processed/picks_ledger.parquet
+data/processed/calibration.parquet
+data/processed/slate_cache/
+data/processed/kalshi_exposure.jsonl
+data/processed/replay_*.parquet

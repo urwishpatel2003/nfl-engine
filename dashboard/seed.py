@@ -48,6 +48,15 @@ _REFRESH_NAMES = {"injuries.parquet", "schedules.parquet", "situational_stats.pa
                   "kalshi_exposure.jsonl"}     # confirmed Kalshi orders: a cap that forgets is not a cap
 
 
+# RECORDS the server writes itself and nothing can rebuild: never replaced from the image, not
+# even for a schema upgrade (their loaders add a missing column on read). On 2026-11-26 a deploy
+# whose laptop copy of picks_ledger.parquet carried one new column (`game_locked`) took the
+# schema-upgrade branch below and OVERWROTE the season's frozen pick record on the volume with
+# the laptop's partial ledger. These files are also kept out of the upload (.railwayignore).
+_SERVER_RECORDS = {"picks_ledger.parquet", "social_posts.jsonl", "kalshi_exposure.jsonl", "calibration.parquet",
+                   "props_ledger.parquet", "props_calib.parquet"}
+
+
 def _refresh_managed(name: str) -> bool:
     return name in _REFRESH_NAMES or name.startswith("pbp_")
 
@@ -85,6 +94,8 @@ def main():
         elif _refresh_managed(p.name):
             if not dest.exists():
                 shutil.copy2(p, dest); copied += 1        # only fill a gap; keep refresh output
+            elif p.name in _SERVER_RECORDS:
+                pass                                       # the server's own record: never clobbered
             elif _schema_behind(p, dest):
                 shutil.copy2(p, dest); synced += 1        # schema upgrade: image slim has new columns
                 print(f"seed: schema upgrade {p.name} (image has columns the volume lacked)")
