@@ -308,6 +308,27 @@ def _tally(df: pd.DataFrame, col: str, ucol: str) -> dict:
             "units": round(u, 2), "roi": round(u / len(g), 3) if len(g) else None}
 
 
+BASELINE = PROC / "record_baseline.json"     # git-managed: season totals restored by hand (see the file's `why`)
+
+
+def baseline(season: int) -> dict | None:
+    """The attested record through `through_week` for a season whose game rows were lost
+    (2026: the ledger was overwritten on 2026-11-26). None for every other season."""
+    try:
+        return json.loads(BASELINE.read_text(encoding="utf-8")).get(str(int(season)))
+    except Exception:
+        return None
+
+
+def _with_baseline(t: dict, b: dict) -> dict:
+    """A tally of the games AFTER the baseline's last week plus the baseline's own W-L-P (ATS at JUICE)."""
+    w, l, p = t["w"] + int(b["w"]), t["l"] + int(b["l"]), t["p"] + int(b.get("p", 0))
+    u = (t.get("units") or 0.0) + int(b["w"]) * units(JUICE, True) + int(b["l"]) * units(JUICE, False)
+    n = w + l + p
+    return {"w": w, "l": l, "p": p, "n": n, "pct": round(w / (w + l), 3) if (w + l) else None,
+            "units": round(u, 2), "roi": round(u / n, 3) if n else None}
+
+
 def grade(season: int) -> dict:
     led = load()
     led = led[led["season"] == season] if len(led) else led
@@ -353,11 +374,22 @@ def grade(season: int) -> dict:
             "ml_all": _tally(fin, "ml", "ml_units"),
             "ml_value": _tally(_sub((fin["ml_prob"] - fin["ml_implied"]) >= ML_VALUE), "ml", "ml_units"),
         }
+    # RESTORED TOTALS: through the baseline's last week the two ATS records are the attested
+    # ones; the rebuilt rows of those weeks stay visible below but are not what is counted
+    base = baseline(season)
+    if base and len(fin):
+        after = fin[fin["week"] > int(base["through_week"])]
+        summary["ats_all"] = _with_baseline(_tally(after, "ats", "ats_units"), base["ats_all"])
+        summary["ats_top"] = _with_baseline(_tally(after[after["pick_rank"].notna()], "ats", "ats_units"), base["ats_top"])
+        for k in ("ats_top_edge", "ats_top_fill"):        # the split is only known from the baseline week on
+            summary[k] = _tally(after[after["pick_rank"].notna() & ((after["pick_tier"].fillna("edge") == "edge") == (k == "ats_top_edge"))], "ats", "ats_units")
+        summary["baseline"] = {"through_week": int(base["through_week"]), "ats_top": base["ats_top"], "ats_all": base["ats_all"], "set": base.get("set")}
     weeks = []
     if len(gdf):
         for wk, g in gdf.groupby("week"):
             f = g[g["status"] == "final"]
             weeks.append({"week": int(wk), "games": len(g), "final": len(f),
+                          "rebuilt": bool(base and int(wk) <= int(base["through_week"])),
                           "ats": _tally(f, "ats", "ats_units") if len(f) else None,
                           "ats_top": _tally(f[f["pick_rank"].notna()], "ats", "ats_units") if len(f) else None,
                           "ou": _tally(f, "ou", "ou_units") if len(f) else None,

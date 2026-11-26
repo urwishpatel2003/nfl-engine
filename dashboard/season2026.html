@@ -2506,10 +2506,11 @@ async function viewRecord(params){
   if(d.error){ body.innerHTML = `<div class="note warn">${esc(d.error)}</div>`; return; }
   const S = d.summary||{}, be = d.rules.breakeven_110;
   const intro = `<div class="note intro" style="margin-bottom:12px" onclick="this.classList.toggle('open')">Picks are frozen before kickoff and graded on the final score — the record of what was on the board, not a re-prediction. ATS at −110 (break-even ${fP(be)}); moneyline value plays at the posted price. Totals are retired (the model total is the market total) and the every-game moneyline is not a bet, so neither is shown. ${d.n_locked} picks locked · ${d.n_final} graded · ${d.n_pending} pending.</div>`;
+  const restored = S.baseline ? `<div class="note warn" style="margin-bottom:12px">The game-by-game record of weeks 1–${S.baseline.through_week} was lost on ${esc(S.baseline.set||'')} (a deploy overwrote the ledger; there was no backup). The two ATS totals above are the season's real record through week ${S.baseline.through_week}, restored as it stood, with every later week counted live on top. The week cards for weeks 1–${S.baseline.through_week} below are <b>rebuilt</b> from earlier builds: close to what was on the board, not identical, and not what the totals were graded on.</div>` : '';
   const A = d.accuracy;
   const tiles = `<div class="rtiles">
-    ${recTile('ATS · top-5 picks',`the five submitted each week${S.ats_top_fill&&S.ats_top_fill.n?` · edge ${S.ats_top_edge.w}-${S.ats_top_edge.l}, fillers ${S.ats_top_fill.w}-${S.ats_top_fill.l}`:''}`, S.ats_top, be)}
-    ${recTile('ATS · all games','model side vs the spread, every game', S.ats_all, be)}
+    ${recTile('ATS · top-5 picks',`the five submitted each week${S.baseline?` · weeks 1–${S.baseline.through_week} restored (${S.baseline.ats_top.w}-${S.baseline.ats_top.l}-${S.baseline.ats_top.p})`:''}${S.ats_top_fill&&S.ats_top_fill.n?` · edge ${S.ats_top_edge.w}-${S.ats_top_edge.l}, fillers ${S.ats_top_fill.w}-${S.ats_top_fill.l}`:''}`, S.ats_top, be)}
+    ${recTile('ATS · all games',`model side vs the spread, every game${S.baseline?` · weeks 1–${S.baseline.through_week} restored (${S.baseline.ats_all.w}-${S.baseline.ats_all.l}-${S.baseline.ats_all.p})`:''}`, S.ats_all, be)}
     ${recTile('Moneyline · value',`model prob ≥ market +${Math.round(d.rules.ml_value*100)} pts`, S.ml_value, 0.5)}
     ${A&&A.n?`<div class="rtile"><div class="rt-ttl">Margin error<span>pts/game vs the closing line · lower is better</span></div><div class="rt-rec ${A.margin_mae_model<=A.margin_mae_market?'g':'b'}" style="font-size:22px">${A.margin_mae_model} <span class="muted" style="font-size:13px">vs market ${A.margin_mae_market}</span></div></div>
     <div class="rtile"><div class="rt-ttl">Straight-up winners<span>model · market favorite</span></div><div class="rt-rec ${A.winner_acc>=A.market_winner_acc?'g':'b'}" style="font-size:22px">${fP(A.winner_acc)} <span class="muted" style="font-size:13px">vs ${fP(A.market_winner_acc)}</span></div></div>`:''}
@@ -2541,7 +2542,7 @@ async function viewRecord(params){
     const sorted = [...gs].sort((a,b)=>(a.pick_rank||99)-(b.pick_rank||99) || String(a.kickoff_utc).localeCompare(String(b.kickoff_utc)));
     const top = sorted.filter(g=>g.pick_rank), rest = sorted.filter(g=>!g.pick_rank);
     const nF = gs.filter(g=>g.status==='final').length;
-    const hdr = `<span class="wk-t">Week ${w}</span>
+    const hdr = `<span class="wk-t">Week ${w}</span>${s.rebuilt?'<span class="wk-s" style="color:var(--warn)">rebuilt · approximate</span>':''}
       <span class="wk-s">${nF}/${gs.length} final</span>
       <span class="wk-s">Top-5 <b class="${s.ats_top?uCls(s.ats_top.units):''}">${fWL(s.ats_top)}</b>${s.ats_top&&s.ats_top.n?` <span class="${uCls(s.ats_top.units)}">${fU(s.ats_top.units)}</span>`:''}</span>
       <span class="wk-s">All games <b class="${s.ats?uCls(s.ats.units):''}">${fWL(s.ats)}</b>${s.ats&&s.ats.n?` <span class="${uCls(s.ats.units)}">${fU(s.ats.units)}</span>`:''}</span>`;
@@ -2554,7 +2555,7 @@ async function viewRecord(params){
   };
   const weeks = weekNums.length ? `<div class="ppgames">${weekNums.map(weekCard).join('')}</div>`
     : `<div class="note">No picks locked yet for ${d.season}. Open <a href="#/schedule">Schedule &amp; Picks</a> before kickoff (or wait for the daily refresh) and the week's picks are written here automatically.</div>`;
-  body.innerHTML = intro + tiles + acc + '<div id="calHost"></div>' + weeks;
+  body.innerHTML = intro + restored + tiles + acc + '<div id="calHost"></div>' + weeks;
   try{ const c=await j('/api/calibration'); const h=document.getElementById('calHost'); if(h) h.innerHTML=calibrationCard(c); }catch(e){}
 }
 

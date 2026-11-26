@@ -1,0 +1,40 @@
+{
+ "2026": {
+  "through_week": 11,
+  "set": "2026-11-26",
+  "why": "The server's pick ledger was overwritten by a deploy on 2026-11-26 and no backup existed. These are the season totals the Model record page showed before week 12, as given by the owner (ATS) and read off his screenshots of 2026-11-23 / 11-25 (trend, line move). The game rows of weeks 1-11 now in the ledger are REBUILT from laptop builds (column `recon`) and are not what these totals were graded on.",
+  "ats_top": {
+   "w": 33,
+   "l": 20,
+   "p": 2
+  },
+  "ats_all": {
+   "w": 86,
+   "l": 71,
+   "p": 5
+  },
+  "trend": {
+   "n": 27,
+   "mae_with": 8.94,
+   "mae_without": 9.05,
+   "diff": -0.113,
+   "se": 0.207,
+   "ats_with_w": 16,
+   "ats_with_n": 27,
+   "ats_without_w": 15,
+   "ats_without_n": 27,
+   "flips_n": 3,
+   "flips_w": 2
+  },
+  "line_move": {
+   "n": 20,
+   "follow_w": 8,
+   "follow_l": 12,
+   "agree_n": 11,
+   "agree_w": 5,
+   "against_n": 9,
+   "against_w": 6,
+   "mean_abs_move": 0.62
+  }
+ }
+}

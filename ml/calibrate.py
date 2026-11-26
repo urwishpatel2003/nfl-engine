@@ -170,6 +170,16 @@ def ledger_stats() -> dict:
         if len(w):
             w["without"] = w["pred"] - tp[w.index]
             out["trend"] = _with_without(w)
+        # weeks whose rows were lost (ml.ledger.baseline): the tile as it read then + the games since
+        from ml.ledger import baseline as _baseline
+        _b = _baseline(int(g["season"].max())) if len(g) else None
+        if _b and _b.get("trend"):
+            w2 = g[(tp != 0) & g["pred"].notna() & (g["week"] > int(_b["through_week"]))].copy()
+            new = None
+            if len(w2):
+                w2["without"] = w2["pred"] - tp[w2.index]
+                new = _with_without(w2)
+            out["trend"] = _pool(_b["trend"], new)
         # The DVOA term (ml/matchup_engine.W_DVOA, 2026-11-24): the stored component is what it added
         dvp = comps.map(lambda c: float(c.get("dvoa", 0.0) or 0.0))
         wd = g[(dvp != 0) & g["pred"].notna()].copy()
@@ -205,6 +215,44 @@ def ledger_stats() -> dict:
                                 "agree_n": int((agree & ~push).sum()), "agree_w": int((agree & ours_win).sum()),
                                 "against_n": int((~agree & ~push).sum()), "against_w": int((~agree & ours_win).sum()),
                                 "mean_abs_move": round(float(m["move"].abs().mean()), 2)}
+    try:                                                # line move: the lost weeks as they read then + the games since
+        from ml.ledger import baseline as _baseline
+        _b = _baseline(int(g["season"].max())) if len(g) else None
+        if _b and _b.get("line_move") and "market_spread" in g.columns:
+            lm = dict(_b["line_move"])
+            m2 = g[g["market_spread"].notna() & g["vegas_spread"].notna() & ~g["line_source"].isin(["live", "nflverse"])
+                   & (g["week"] > int(_b["through_week"]))].copy()
+            if len(m2):
+                m2["move"] = pd.to_numeric(m2["market_spread"], errors="coerce") - pd.to_numeric(m2["vegas_spread"], errors="coerce")
+                m2 = m2[m2["move"].abs() >= 0.5]
+                ch = m2["actual"] - m2["vegas_spread"]; push = ch == 0; fh = m2["move"] > 0
+                fw = ((fh & (ch > 0)) | (~fh & (ch < 0))) & ~push
+                oh = m2["ats_pick"] == m2["home"]; ag = oh == fh
+                ow = ((oh & (ch > 0)) | (~oh & (ch < 0))) & ~push
+                n0 = lm["n"]
+                lm["mean_abs_move"] = round((lm["mean_abs_move"] * n0 + float(m2["move"].abs().sum())) / max(1, n0 + len(m2)), 2)
+                lm["n"] += int((~push).sum()); lm["follow_w"] += int(fw.sum()); lm["follow_l"] += int(((~push) & ~fw).sum())
+                lm["agree_n"] += int((ag & ~push).sum()); lm["agree_w"] += int((ag & ow).sum())
+                lm["against_n"] += int((~ag & ~push).sum()); lm["against_w"] += int((~ag & ow).sum())
+            out["line_move"] = lm
+    except Exception:
+        pass
+    return out
+
+
+def _pool(b: dict, new: dict | None) -> dict:
+    """A with/without tile carried over from before the ledger loss (`b`, as it read then) plus
+    the games graded since (`new`): counts add, errors are game-weighted, the standard error
+    is pooled from the two variances."""
+    if not new:
+        return dict(b)
+    n0, n1 = int(b["n"]), int(new["n"]); n = n0 + n1
+    wm = lambda k: round((b[k] * n0 + new[k] * n1) / n, 2)
+    var = ((b.get("se") or 0.0) ** 2 * n0 * n0 + (new.get("se") or 0.0) ** 2 * n1 * n1) / (n * n)
+    out = {"n": n, "mae_with": wm("mae_with"), "mae_without": wm("mae_without"),
+           "diff": round((b["diff"] * n0 + new["diff"] * n1) / n, 3), "se": round(float(np.sqrt(var)), 3)}
+    for k in ("ats_with_w", "ats_with_n", "ats_without_w", "ats_without_n", "flips_n", "flips_w"):
+        out[k] = int(b[k]) + int(new[k])
     return out
 
 
