@@ -142,8 +142,12 @@
      "l": 2,
      "p": 0
     },
-    "ats": null,
-    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+    "ats": {
+     "w": 5,
+     "l": 10,
+     "p": 0
+    },
+    "note": "top five from the rebuild with the code live at that week's lock; all-games record as confirmed by the owner on 2026-11-30"
    },
    "10": {
     "ats_top": {
@@ -151,8 +155,12 @@
      "l": 3,
      "p": 0
     },
-    "ats": null,
-    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+    "ats": {
+     "w": 8,
+     "l": 6,
+     "p": 0
+    },
+    "note": "top five from the rebuild with the code live at that week's lock; all-games record as confirmed by the owner on 2026-11-30"
    },
    "11": {
     "ats_top": {
@@ -160,17 +168,16 @@
      "l": 2,
      "p": 0
     },
-    "ats": null,
-    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+    "ats": {
+     "w": 7,
+     "l": 6,
+     "p": 0
+    },
+    "note": "top five from the rebuild with the code live at that week's lock; all-games record as confirmed by the owner on 2026-11-30"
    }
   },
   "weeks_source": "the owner's phone screenshot of the Model record page taken during week 6 (sent 2026-11-30): the week cards' own Top-5 / All games lines",
-  "late_all": {
-   "w": 20,
-   "l": 22,
-   "p": 0,
-   "label": "weeks 9–11 and the last game of week 6",
-   "how": "season all-games 86-71-5 minus weeks 1-6 on the owner's screenshot (51-37-4) minus weeks 7 and 8 as he gave them (7-6-1, 8-6)"
-  }
+  "late_all": null,
+  "weeks_check": "weeks 1-11 all games add to 86-71-5 and top five to 33-20-2, the season totals (week 6 counts 13 of its 14 games, as on the owner's screenshot)"
  }
 }
