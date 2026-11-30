@@ -2542,7 +2542,7 @@ async function viewRecord(params){
     const sorted = [...gs].sort((a,b)=>(a.pick_rank||99)-(b.pick_rank||99) || String(a.kickoff_utc).localeCompare(String(b.kickoff_utc)));
     const top = sorted.filter(g=>g.pick_rank), rest = sorted.filter(g=>!g.pick_rank);
     const nF = gs.filter(g=>g.status==='final').length;
-    const hdr = `<span class="wk-t">Week ${w}</span>${s.rebuilt?'<span class="wk-s" style="color:var(--warn)">rebuilt · approximate</span>':''}
+    const hdr = `<span class="wk-t">Week ${w}</span>
       <span class="wk-s">${nF}/${gs.length} final</span>
       <span class="wk-s">Top-5 <b class="${s.ats_top?uCls(s.ats_top.units):''}">${fWL(s.ats_top)}</b>${s.ats_top&&s.ats_top.n?` <span class="${uCls(s.ats_top.units)}">${fU(s.ats_top.units)}</span>`:''}</span>
       <span class="wk-s">All games <b class="${s.ats?uCls(s.ats.units):''}">${fWL(s.ats)}</b>${s.ats&&s.ats.n?` <span class="${uCls(s.ats.units)}">${fU(s.ats.units)}</span>`:''}</span>`;
