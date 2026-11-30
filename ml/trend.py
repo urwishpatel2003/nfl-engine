@@ -53,7 +53,14 @@ import pandas as pd
 ROOT = Path(__file__).parent.parent
 PATH = ROOT / "data" / "processed" / "pff_trend_teams.parquet"
 
-TREND_PTS = 0.07          # margin points per grade point of (home trend − away trend) — see docstring
+# OFF since 2026-11-30 (owner: "turn it off"), by the standing rule above. After week 12 the Model
+# record tile read 19-20 with the term against 22-17 without over 41 graded games, the picks it
+# flipped 2-5, and the error was worse with it (8.77 vs 8.67, +0.093 ± 0.19). Week 12 alone: 3-9
+# with, 7-5 without — it flipped four picks (KC, DEN, NYG, CLE) and all four lost; the cap raise
+# to 2.0 changed no side. It was 0.07 from 2026-11-10. The same day's earlier tests had already
+# said why: the step is mostly that game's margin against the spread (r 0.69), which predicts
+# nothing over 20 seasons. Do not switch it back on without new evidence AND the owner's word.
+TREND_PTS = 0.0           # margin points per grade point of (home trend − away trend); 0 = the term is off
 TREND_CAP = 2.0           # most one game may move, points (1.5 until 2026-11-24 — see docstring)
 TREND_CAT = "grades_overall"
 

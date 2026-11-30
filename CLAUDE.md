@@ -228,7 +228,7 @@ Snap counts are part of the availability pull (`LIGHT_FILES`) and refresh-manage
 Own row in the Matchup breakdown with the names, 🧩 row on the slate card. Week 10 of 2026:
 margins moved 0.42 on average, 1.5 at most (Colts: three defenders out, four starters traded).
 
-## PFF week-to-week movement (a margin term since 2026-11-10)
+## PFF week-to-week movement (a margin term 2026-11-10 to 11-30, now off)
 
 `pff_trend.py` turns the dated snapshots in `data/processed/pff_history/` (team grades, roster
 grades and, since the week 9 pull of 2026, the nine unit reports — copy `pff_season_*.parquet`
@@ -243,7 +243,12 @@ on the trend difference for every snapshot pair on disk: first run (2026-11-10, 
 8-9) slope +0.142 ± 0.092 pts per grade point (t +1.5), 17-8 backing the better trend. The
 results-based version (last three games vs season) added nothing over 2021-25 (t +0.9).
 
-**It is WIRED IN, on the owner's call** (2026-11-10: "i want to wire it in ... make the wired in
+**SWITCHED OFF on 2026-11-30 (`TREND_PTS = 0.0`, owner: "turn it off").** After week 12 the with/without tile
+read 19-20 with the term against 22-17 without over 41 games, flipped picks 2-5, error worse with it; week 12
+alone 3-9 with, 7-5 without (four flips, all lost). The table, the PFF-page card and the tile stay; the margin
+term is zero. The history below is how it ran from 2026-11-10 to 11-30.
+
+**It was WIRED IN, on the owner's call** (2026-11-10: "i want to wire it in ... make the wired in
 numbers stand out"), not on established evidence. `ml/trend.py`: pts = clip(`TREND_PTS` 0.07 ×
 (home trend − away trend), ±`TREND_CAP` 2.0 — 1.5 until 2026-11-24, when the owner raised it
 after the Model record tile read 16-11 with / 15-12 without; the same day's tests (opponent-adjusted
