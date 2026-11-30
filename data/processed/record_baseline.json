@@ -109,8 +109,60 @@
      "p": 1
     },
     "note": "13 of 14 games were final in the source screenshot; the last game's result is not in it"
+   },
+   "7": {
+    "ats_top": {
+     "w": 2,
+     "l": 2,
+     "p": 1
+    },
+    "ats": null,
+    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+   },
+   "8": {
+    "ats_top": {
+     "w": 2,
+     "l": 3,
+     "p": 0
+    },
+    "ats": null,
+    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+   },
+   "9": {
+    "ats_top": {
+     "w": 3,
+     "l": 2,
+     "p": 0
+    },
+    "ats": null,
+    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+   },
+   "10": {
+    "ats_top": {
+     "w": 2,
+     "l": 3,
+     "p": 0
+    },
+    "ats": null,
+    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
+   },
+   "11": {
+    "ats_top": {
+     "w": 3,
+     "l": 2,
+     "p": 0
+    },
+    "ats": null,
+    "note": "top five from the rebuild with the code live at that week's lock (weeks 7-11 total 12-12-1 = the season's 33-20-2 minus weeks 1-6); the week's all-games record is not known"
    }
   },
-  "weeks_source": "the owner's phone screenshot of the Model record page taken during week 6 (sent 2026-11-30): the week cards' own Top-5 / All games lines"
+  "weeks_source": "the owner's phone screenshot of the Model record page taken during week 6 (sent 2026-11-30): the week cards' own Top-5 / All games lines",
+  "late_all": {
+   "w": 35,
+   "l": 34,
+   "p": 1,
+   "label": "weeks 7–11 and the last game of week 6",
+   "how": "season all-games 86-71-5 minus the weeks 1-6 records on the owner's screenshot (51-37-4)"
+  }
  }
 }

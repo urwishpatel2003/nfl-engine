@@ -383,7 +383,8 @@ def grade(season: int) -> dict:
         summary["ats_top"] = _with_baseline(_tally(after[after["pick_rank"].notna()], "ats", "ats_units"), base["ats_top"])
         for k in ("ats_top_edge", "ats_top_fill"):        # the split is only known from the baseline week on
             summary[k] = _tally(after[after["pick_rank"].notna() & ((after["pick_tier"].fillna("edge") == "edge") == (k == "ats_top_edge"))], "ats", "ats_units")
-        summary["baseline"] = {"through_week": int(base["through_week"]), "ats_top": base["ats_top"], "ats_all": base["ats_all"], "set": base.get("set")}
+        summary["baseline"] = {"through_week": int(base["through_week"]), "ats_top": base["ats_top"], "ats_all": base["ats_all"], "set": base.get("set"),
+                               "late_all": base.get("late_all")}
     weeks = []
     if len(gdf):
         for wk, g in gdf.groupby("week"):
@@ -392,7 +393,8 @@ def grade(season: int) -> dict:
             if bw:
                 zero = {"w": 0, "l": 0, "p": 0, "units": 0.0}
                 weeks.append({"week": int(wk), "games": len(g), "final": len(f), "rebuilt": True, "restored": True,
-                              "ats": _with_baseline(dict(zero), bw["ats"]), "ats_top": _with_baseline(dict(zero), bw["ats_top"]),
+                              "ats": _with_baseline(dict(zero), bw["ats"]) if bw.get("ats") else None,   # None: that week's all-games record is not known
+                              "ats_top": _with_baseline(dict(zero), bw["ats_top"]),
                               "ou": _tally(f, "ou", "ou_units") if len(f) else None,
                               "ml": _tally(f, "ml", "ml_units") if len(f) else None})
                 continue
