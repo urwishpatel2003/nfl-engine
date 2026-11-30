@@ -388,6 +388,14 @@ def grade(season: int) -> dict:
     if len(gdf):
         for wk, g in gdf.groupby("week"):
             f = g[g["status"] == "final"]
+            bw = ((base or {}).get("weeks") or {}).get(str(int(wk)))      # the week's own record as the page showed it
+            if bw:
+                zero = {"w": 0, "l": 0, "p": 0, "units": 0.0}
+                weeks.append({"week": int(wk), "games": len(g), "final": len(f), "rebuilt": True, "restored": True,
+                              "ats": _with_baseline(dict(zero), bw["ats"]), "ats_top": _with_baseline(dict(zero), bw["ats_top"]),
+                              "ou": _tally(f, "ou", "ou_units") if len(f) else None,
+                              "ml": _tally(f, "ml", "ml_units") if len(f) else None})
+                continue
             weeks.append({"week": int(wk), "games": len(g), "final": len(f),
                           "rebuilt": bool(base and int(wk) <= int(base["through_week"])),
                           "ats": _tally(f, "ats", "ats_units") if len(f) else None,

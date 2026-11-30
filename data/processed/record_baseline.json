@@ -35,6 +35,82 @@
    "against_n": 9,
    "against_w": 6,
    "mean_abs_move": 0.62
-  }
+  },
+  "weeks": {
+   "1": {
+    "ats_top": {
+     "w": 3,
+     "l": 2,
+     "p": 0
+    },
+    "ats": {
+     "w": 7,
+     "l": 8,
+     "p": 1
+    }
+   },
+   "2": {
+    "ats_top": {
+     "w": 3,
+     "l": 2,
+     "p": 0
+    },
+    "ats": {
+     "w": 7,
+     "l": 9,
+     "p": 0
+    }
+   },
+   "3": {
+    "ats_top": {
+     "w": 3,
+     "l": 2,
+     "p": 0
+    },
+    "ats": {
+     "w": 10,
+     "l": 6,
+     "p": 0
+    }
+   },
+   "4": {
+    "ats_top": {
+     "w": 4,
+     "l": 0,
+     "p": 1
+    },
+    "ats": {
+     "w": 12,
+     "l": 3,
+     "p": 1
+    }
+   },
+   "5": {
+    "ats_top": {
+     "w": 4,
+     "l": 1,
+     "p": 0
+    },
+    "ats": {
+     "w": 8,
+     "l": 6,
+     "p": 1
+    }
+   },
+   "6": {
+    "ats_top": {
+     "w": 4,
+     "l": 1,
+     "p": 0
+    },
+    "ats": {
+     "w": 7,
+     "l": 5,
+     "p": 1
+    },
+    "note": "13 of 14 games were final in the source screenshot; the last game's result is not in it"
+   }
+  },
+  "weeks_source": "the owner's phone screenshot of the Model record page taken during week 6 (sent 2026-11-30): the week cards' own Top-5 / All games lines"
  }
 }
