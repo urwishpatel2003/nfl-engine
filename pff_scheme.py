@@ -58,6 +58,13 @@ def main():
             print(f"  {facet}: no rows — skipped")
             continue
         d = pd.DataFrame(rows)
+        # a SIGNED-OUT pane serves the free view: same rows, most columns withheld (2026-12-01:
+        # passing came back with 20 columns instead of 50, no grades). Never overwrite with that.
+        _prev = PROC / f"pff_scheme_{stem}.parquet"
+        if _prev.exists():
+            _n = len(pd.read_parquet(_prev).columns) - 3
+            assert len(d.columns) >= 0.7 * _n, (f"{facet}: {len(d.columns)} columns, the file on disk has {_n} — "
+                                                 "the PFF pane is signed out (free view); sign in and re-capture")
         d["team"] = d["team_name"].astype(str).str.upper().replace(TEAM_MAP)
         d["season"] = a.season
         d["through_week"] = a.through

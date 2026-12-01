@@ -62,6 +62,10 @@ def assemble_players(paths):
     qual = int((out.get("qualifies", True) & out["pff_grade"].notna()).sum()) if "qualifies" in out else graded
     print(f"players: {len(out)} | graded: {graded} | meet snap minimum: {qual}")
     assert graded > 500, "too few grades — PFF session probably dropped mid-fetch; refetch"
+    # a SIGNED-OUT pane still answers, with every grade 0 (2026-12-01: the session had expired and
+    # all four roster calls came back that way) — zeros are not grades, never write them
+    real = int((out["pff_grade"].fillna(0) > 0).sum())
+    assert real > 500, f"only {real} non-zero grades — the PFF pane is signed out (free view); sign in and refetch"
     out.to_parquet(OUT_PATH, index=False)
     print(f"saved -> {OUT_PATH}")
 

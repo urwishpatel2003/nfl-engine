@@ -45,6 +45,10 @@ def main():
     ids = old.set_index("name")[["abbreviation", "franchise_id"]]
     missing = [r["name"] for r in rows if r["name"] not in ids.index]
     assert len(rows) == 32 and not missing, f"team rows {len(rows)}, unknown names {missing}"
+    # signed out, the page renders lock icons where the grades are and the snippet reads the
+    # neighbouring numbers instead (2026-12-01) — every team needs 13 real grades
+    bad = [r["name"] for r in rows if len(r["g"]) != 13 or any(x is None or x != x or not 20 <= x <= 100 for x in r["g"])]
+    assert not bad, f"no usable grades for {bad[:4]}… — the PFF pane is signed out; sign in and re-capture"
     recs = []
     for r in rows:
         w, l = [int(x) for x in r["record"].split(" - ")[:2]]
