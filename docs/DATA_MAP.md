@@ -15,7 +15,7 @@ current: when a source is added, a signal wired or a test run, update the matchi
 | `snap_counts` (current season, in the availability pull) | each player's share of his unit's snaps | missing-starters term `lineup`: 0.6 points per injured lineman / defender, results-half share for players traded away or acquired |
 | `snap_counts`, `seasonal_stats`, `player_stats`, `rosters_seasonal`, `pfr_defense`, `pfr_passing` | player production and playing time | the stats side (20%) of the roster-talent units, depth-chart ratings, box-score projections |
 | `data/processed/pff_grades*.parquet`, `pff_season_*.parquet` (licensed, local + deploy only) | PFF grades of the men who play, snap-weighted, blended toward last season | the PFF side (80%) of the roster-talent units (55% of the raw margin) |
-| `data/processed/pff_scheme_*.parquet` | man / zone rates and receiver splits | coverage clash, at most 0.5 points |
+| `data/processed/pff_scheme_*.parquet` | man / zone rates and receiver splits | coverage clash — OFF since 2026-12-02 (owner; `_COV_PTS_CAP` 0.0, was 0.5 points) |
 | `data/processed/pff_trend_teams.parquet` | week-to-week PFF trend | `ml/trend`, at most 1.5 points, the week after a pull |
 | `data/processed/coaching_scores.parquet` | multi-year coaching score | coaching unit |
 | `weather_forecast.parquet` | kickoff forecast | the box score's passing lines (the total is market-anchored) |

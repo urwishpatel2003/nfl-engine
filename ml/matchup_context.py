@@ -521,7 +521,13 @@ _COV_PTS_SCALE = 0.45       # pts per (man-rate deviation × grade differential)
 # man rate 0.41, and ~40% of game sides sat at the old cap — swapping the tables moved
 # wk7/wk8 margins 1.6 pts on average and flipped three picks. At 0.5 the term keeps its
 # direction but can no longer decide a pick on its own. Owner's call, 2026-10-26.
-_COV_PTS_CAP = 0.5
+# SWITCHED OFF on 2026-12-02 (owner: "turn off the coverage clash and deploy"), cap 0.0 = no
+# points and no note. The season replay had it as the one piece the model was better without:
+# `scheme` removed −0.104 ± 0.066 vs the result and −0.117 ± 0.064 vs the line (163 games), the
+# clash alone slope −3.3 ± 1.7 on 108 games. It took a full point off Seattle in week 13's
+# Cowboys-Seahawks (0.5 each way, both at the cap). The tables (`pff_scheme_*.parquet`) are
+# still pulled every week; set the cap back to 0.5 to restore the term as it ran.
+_COV_PTS_CAP = 0.0
 
 
 def _coverage_scheme() -> dict:

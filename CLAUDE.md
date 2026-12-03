@@ -445,7 +445,11 @@ misses are no wider than chance (4.6 vs 4.2). The one piece the model was better
 `scheme` (−0.096 ± 0.066 vs the result, −0.117 ± 0.064 vs the line): the mobile-quarterback rule
 was then tested on 687 games of 2021-25, found empty and set to 0 (note at
 `MOBILE_VS_POOR_CONTAIN_PTS`); the PFF coverage clash is the other half of that loss (slope
-−3.3 ± 1.7 on 108 games) and stays at the owner's 0.5 cap until he says otherwise. Tested and
+−3.3 ± 1.7 on 108 games) and was SWITCHED OFF by the owner on 2026-12-02 (`_COV_PTS_CAP = 0.0` in `ml/matchup_context.py`; "turn off the
+coverage clash and deploy", after it took a point off Seattle in week 13's Cowboys-Seahawks). Week 13 moved 0.6 on
+average, 1.0 at most; two unranked picks flipped (Bengals-Browns, Texans-Steelers), 49ers-Giants replaced
+Jaguars-Bears at rank five. Scheme is carried whole, so the calibration override needs no re-basing. The
+`pff_scheme_*` tables are still pulled; do not switch it back on unasked. Tested and
 REJECTED the same day: keeping the regular quarterback in the talent rating while his absence is
 charged (a suspected double count — the replay got worse, +0.049 ± 0.022) and fading the
 quarterback charge with games missed (391 backup starts: the market takes MORE than the rule from
