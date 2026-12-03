@@ -178,6 +178,64 @@
     "spread": -7.0
    }
   },
+  "13": {
+   "2026_13_BUF_NE": {
+    "source": "circa",
+    "spread": -8.5
+   },
+   "2026_13_CAR_MIN": {
+    "source": "circa",
+    "spread": 7.0
+   },
+   "2026_13_CIN_CLE": {
+    "source": "circa",
+    "spread": -7.0
+   },
+   "2026_13_DAL_SEA": {
+    "source": "circa",
+    "spread": 6.5
+   },
+   "2026_13_DET_ATL": {
+    "source": "circa",
+    "spread": -5.5
+   },
+   "2026_13_GB_NO": {
+    "source": "circa",
+    "spread": -5.5
+   },
+   "2026_13_HOU_PIT": {
+    "source": "circa",
+    "spread": -2.5
+   },
+   "2026_13_JAX_CHI": {
+    "source": "circa",
+    "spread": 3.0
+   },
+   "2026_13_KC_LA": {
+    "source": "circa",
+    "spread": -1.0
+   },
+   "2026_13_LAC_TB": {
+    "source": "circa",
+    "spread": 6.0
+   },
+   "2026_13_MIA_DEN": {
+    "source": "circa",
+    "spread": 16.5
+   },
+   "2026_13_PHI_ARI": {
+    "source": "circa",
+    "spread": -4.5
+   },
+   "2026_13_SF_NYG": {
+    "source": "circa",
+    "spread": -6.5
+   },
+   "2026_13_WAS_TEN": {
+    "source": "circa",
+    "spread": -3.5
+   }
+  },
   "7": {
    "2026_07_CIN_BAL": {
     "source": "circa",
