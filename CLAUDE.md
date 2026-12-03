@@ -329,6 +329,28 @@ rate, its own "On-schedule passing" row; −0.036 ± 0.010 at 0.4 and a further 
 0.6, all five seasons). Priced and left out: sack rate on top of sack EPA, defensive interception
 rate, defensive success rate (worse). Nothing in the tracking / charting sources cleared.
 
+## Reading the market (`ml/market.py`, built 2026-12-02, NOT wired)
+
+Owner, after Cowboys-Seahawks and Panthers-Vikings came out as toss-ups against lines of 6.5: "read the lines and how
+market is adjusting and adapt to it? That should be your approach towards efficiency not cut and paste somethings" —
+i.e. learn from the market systematically instead of toggling single dials. `ml/market.py` builds each team's MARKET
+rating from the closing lines of the weeks already played (half-life 3 weeks, last season's closing view as the prior;
+`python -m ml.market` prints the table, `--test --replica … --replay …` re-runs the measurement). What it showed:
+- blended into our number at 0.25 it helps in WEEKS 2-9 (−0.077 ± 0.031, 5 of 5 seasons; 2026 −0.097 ± 0.074) and does
+  nothing or hurts from week 10 (−0.001 ± 0.036 weeks 10-13, +0.037 ± 0.024 weeks 14-18; 2026 weeks 10-12 +0.167 ± 0.110):
+  early the earlier lines know more than our results, late our own number beats them. The record against the line
+  does not move either way. So it would NOT have fixed the week-13 games that prompted it.
+- the week's line MOVE is priced right (fading moves of 4+ points 372-330 over 2011-25) and a calibration that follows
+  the market's recent width adds nothing (−0.001 ± 0.007). The market's extra information is in THIS week's line,
+  which cannot be used and still leave a pick; the slate card's "Best est · model+market" row is that number.
+- the rule the evidence supports is `weight(week)`: 0.25 through week 9, 0 after. Nothing calls it yet. Before week 1
+  of next season, with the owner's word: its own component ("market") in `_predict_scheduled`, its own Matchup row,
+  a with/without tile like DVOA. Do not wire it for the rest of 2026 — it is inert from week 10 by its own rule.
+Same day, from the same two games: the model leans to the OFFENCE-first team about twice as hard as the line (per
+point of tilt: model −0.24, line −0.10, result −0.12 ± 0.14), the excess sits in the roster-talent half; raising the
+defence share of the talent weights does not remove it (rejected), a smaller talent share late in the season is
+suggestive only (`TALENT_W` 0.40 in weeks 7-12: −0.063 ± 0.038) and stays the owner's dial. See `docs/DATA_MAP.md`.
+
 ## Calibration (report only)
 
 **The results blend is two-part since 2026-11-10** (`ml/current.k_games()`): `K_GAMES` 4 for the
