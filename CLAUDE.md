@@ -329,7 +329,7 @@ rate, its own "On-schedule passing" row; −0.036 ± 0.010 at 0.4 and a further 
 0.6, all five seasons). Priced and left out: sack rate on top of sack EPA, defensive interception
 rate, defensive success rate (worse). Nothing in the tracking / charting sources cleared.
 
-## Reading the market (`ml/market.py`, built 2026-12-02, NOT wired)
+## Reading the market (`ml/market.py`, a FIRST-HALF margin term, wired 2026-12-02)
 
 Owner, after Cowboys-Seahawks and Panthers-Vikings came out as toss-ups against lines of 6.5: "read the lines and how
 market is adjusting and adapt to it? That should be your approach towards efficiency not cut and paste somethings" —
@@ -343,9 +343,28 @@ rating from the closing lines of the weeks already played (half-life 3 weeks, la
 - the week's line MOVE is priced right (fading moves of 4+ points 372-330 over 2011-25) and a calibration that follows
   the market's recent width adds nothing (−0.001 ± 0.007). The market's extra information is in THIS week's line,
   which cannot be used and still leave a pick; the slate card's "Best est · model+market" row is that number.
-- the rule the evidence supports is `weight(week)`: 0.25 through week 9, 0 after. Nothing calls it yet. Before week 1
-  of next season, with the owner's word: its own component ("market") in `_predict_scheduled`, its own Matchup row,
-  a with/without tile like DVOA. Do not wire it for the rest of 2026 — it is inert from week 10 by its own rule.
+- the rule the evidence supports is `weight(week)`: 0.25 through week 9, 0 after.
+
+**Wired 2026-12-02 the way the PFF trend was** (the owner's confirmation is needed before the deploy; ask if this
+checkout is ahead of the server). `_predict_scheduled` calls `game_market(home, away, season, week, components)` after
+`_adjusted_prediction`: pts = clip(`MARKET_W` 0.25 x (market number − our strength number), ±`MARKET_CAP` 2.0), where
+the market number is the two ratings + the market's home edge (none on a neutral field) and ours is the sum of the
+strength pieces (`STRENGTH_KEYS`: roster, the units, DVOA, coaching, home field). Component `market`, carried whole,
+split across the two scores so the total is untouched; injuries, missing starters, scheme, context stay on top.
+It is 0 in week 1 (no lines yet) and from week 10, so it was SILENT from the day it was wired (week 13) and first
+moves a live number in week 2 of 2027. On the 2026 replay the rule moves a weeks 2-9 game 0.67 on average, 1.83 at
+most, none capped; miss −0.073 ± 0.054, 7 picks flip, record against the line 77-80 either way, distance to the
+line 2.62 → 2.26. It must stay VISIBLE: gold ⚖️ row + note in the Matchup breakdown (the two ratings, the market's
+number, ours, the margin without it), gold row on the slate card ("changed the pick" / "made it a play" via
+`_price_without` in `_finalize_slate`), marker in the top-five strip, with/without tile on Model record
+(`ledger_stats()["market"]`). If the tile does not favour it over a real sample, set `MARKET_W = 0.0`.
+- It reads our number AFTER the calibration factor, so in weeks 2-9 it hands back a quarter of any re-scaling: the
+  calibration override (or a different talent weight) moves the board only 0.75 as far there. `ml/calibrate`
+  re-prices its ledger dials and the override tile with that damping (`_market_share`). The measured calibration
+  itself reads the raw margin and is untouched, so the override needs NO re-basing for this term.
+- A card frozen in the ledger shows the market piece FROZEN with it (`_overlay_locked`), never today's re-prediction:
+  the rows of 2026 carry none. The replay carries it as `c_market` (as-of by construction: earlier weeks' lines only).
+- `clear_caches()` calls `ml.market.clear()` on every pull (the schedule's lines move).
 Same day, from the same two games: the model leans to the OFFENCE-first team about twice as hard as the line (per
 point of tilt: model −0.24, line −0.10, result −0.12 ± 0.14), the excess sits in the roster-talent half; raising the
 defence share of the talent weights does not remove it (rejected), a smaller talent share late in the season is

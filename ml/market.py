@@ -11,8 +11,15 @@ Output: ratings(season, week)   → each team's MARKET rating as of that week: w
                                   number for the two teams and our own team-strength number.
         table(season, week)     → ratings + ranks for display.
 
-NOT WIRED INTO THE MARGIN (as of 2026-12-02). Nothing in the prediction path calls this module;
-it is the measured tool and the candidate term. `weight(week)` is the rule the evidence supports.
+WIRED INTO THE MARGIN AS A FIRST-HALF TERM (2026-12-02): dashboard/server._predict_scheduled calls
+`game_market` for every scheduled game and carries the points whole as the component "market",
+split evenly across the two scores so the total is untouched. `weight(week)` is the rule the
+evidence supports: MARKET_W through week 9, 0 from week 10 — so it was silent from the day it
+was wired (week 13 of 2026) and first moves a live number in week 2 of 2027. Visible wherever it
+acts: gold row + note in the Matchup breakdown, gold row on the slate card ("changed the pick" /
+"made it a play"), marker in the top-five strip, with/without tile on Model record
+(ml/calibrate.ledger_stats()["market"]). If that tile does not favour it over a real sample,
+set MARKET_W to 0.0 (the component then reads 0 everywhere).
 
 Why it exists (owner, 2026-12-02, after Cowboys at Seahawks and Panthers at Vikings came out as
 toss-ups against lines of 6.5: "read the lines and how market is adjusting and adapt to it? That
@@ -53,8 +60,16 @@ mkt_blocks.py, width_adapt.py):
 So the rule the evidence supports is a FIRST-HALF term: MARKET_W 0.25 through week 9, nothing
 from week 10 (the two-part shape `ml/current.k_games` already has). It would NOT have helped the
 week-13 games that prompted it — late in the season pulling toward where the market had the
-teams makes the number worse. Wire it before week 1 of next season, with the owner's word, as
-its own component ("market") with a with/without tile like the DVOA term.
+teams makes the number worse.
+
+Two things to know while it runs:
+  - it reads our strength number AFTER the calibration factor, so it hands back its share of any
+    re-scaling: in weeks 2-9 a wider calibration (the owner's override) or a different talent
+    weight moves the board only (1 − MARKET_W) as far. ml/calibrate re-prices its candidate
+    dials with that damping (`_market_share`); the calibration itself is measured on the raw
+    margin and is not touched by the term, so the override needs no re-basing for it.
+  - a card frozen in the ledger shows the market piece that was FROZEN with it, never today's
+    re-prediction (dashboard/server._overlay_locked).
 """
 
 from pathlib import Path
@@ -268,6 +283,11 @@ def _test(first: int, last: int, replica: str | None, replay: str | None):
 
 if __name__ == "__main__":
     import argparse
+    import sys
+    try:                                               # the report prints − and ±; a piped Windows
+        sys.stdout.reconfigure(encoding="utf-8")       # console (cp1252) cannot encode them
+    except Exception:
+        pass
     ap = argparse.ArgumentParser(description="Market ratings from the closing lines already posted")
     ap.add_argument("--season", type=int, default=None)
     ap.add_argument("--week", type=int, default=None, help="ratings as of this week (lines of earlier weeks only)")

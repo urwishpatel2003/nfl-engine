@@ -73,7 +73,19 @@ CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # current = the override in ml/mat
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
 _UNIT_KEYS = ("base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
-_REST_KEYS = ("injuries", "lineup", "scheme", "context", "trend")   # carried whole; "trend" since 2026-11-10 (ml/trend.py)
+_REST_KEYS = ("injuries", "lineup", "scheme", "context", "trend", "market")   # carried whole; "trend" since 2026-11-10
+#                           (ml/trend.py), "market" since 2026-12-02 (ml/market.py, live in weeks 2-9 only)
+
+
+def _market_share(comps: pd.Series, week: pd.Series) -> pd.Series:
+    """Per frozen row, the share of any CHANGE in the strength pieces that the market term gives
+    back. The term is weight x (market number - our strength number), so re-pricing roster talent
+    or the units by d moves it by -weight x d: a candidate dial is damped by that share in the
+    weeks the term is live. 0 for rows written before it was wired (no "market" piece), for
+    week 10 on (weight 0) and for a row frozen at the cap (it stays at the cap)."""
+    from ml.market import weight as _mw, MARKET_CAP
+    return pd.Series([(_mw(w) if "market" in c and abs(float(c.get("market") or 0.0)) < MARKET_CAP - 0.005 else 0.0)
+                      for c, w in zip(comps, week)], index=comps.index, dtype=float)
 
 
 def _ledger_games() -> pd.DataFrame:
@@ -104,7 +116,8 @@ def _ledger_games() -> pd.DataFrame:
                         "hfa": get("hfa"), "cal": cal,
                         "R": get("roster") / (cal * TALENT_W_CURRENT),
                         "U": sum(get(k) for k in _UNIT_KEYS) / (cal * (1 - TALENT_W_CURRENT)),
-                        "rest": sum(get(k) for k in _REST_KEYS)})
+                        "rest": sum(get(k) for k in _REST_KEYS),
+                        "mshare": _market_share(comps, l["week"])})
     return out.dropna(subset=["R", "U", "actual"])
 
 
@@ -112,10 +125,12 @@ def ledger_predictions(l: pd.DataFrame, ws: list, cals: list, cal_cur: float) ->
     """Candidate margins rebuilt from the pieces: W{w} re-weights talent vs units at the current
     calibration; C{c} re-calibrates at the current talent weight. W0.55 == C{cal_cur} == the board."""
     d = l.copy()
+    cur = d["cal"] * (TALENT_W_CURRENT * d["R"] + (1 - TALENT_W_CURRENT) * d["U"])     # the strength part as frozen
+    keep = 1.0 - (d["mshare"] if "mshare" in d.columns else 0.0)    # the market term hands back its share of a change
     for w in ws:
-        d[f"W{w}"] = d["hfa"] + d["cal"] * (w * d["R"] + (1 - w) * d["U"]) + d["rest"]
+        d[f"W{w}"] = d["hfa"] + cur + keep * (d["cal"] * (w * d["R"] + (1 - w) * d["U"]) - cur) + d["rest"]
     for c in cals:
-        d[f"C{c}"] = d["hfa"] + c * (TALENT_W_CURRENT * d["R"] + (1 - TALENT_W_CURRENT) * d["U"]) + d["rest"]
+        d[f"C{c}"] = d["hfa"] + cur + keep * (c * (TALENT_W_CURRENT * d["R"] + (1 - TALENT_W_CURRENT) * d["U"]) - cur) + d["rest"]
     return d
 
 
@@ -186,6 +201,13 @@ def ledger_stats() -> dict:
         if len(wd):
             wd["without"] = wd["pred"] - dvp[wd.index]
             out["dvoa"] = _with_without(wd)
+        # The market term (ml/market.py, wired 2026-12-02, live in weeks 2-9 only): the stored
+        # component is what it added, so the same board is graded with and without it
+        mkp = comps.map(lambda c: float(c.get("market", 0.0) or 0.0))
+        wm = g[(mkp != 0) & g["pred"].notna()].copy()
+        if len(wm):
+            wm["without"] = wm["pred"] - mkp[wm.index]
+            out["market"] = _with_without(wm)
         # The calibration override (ml/matchup_engine.CAL_MARGIN_OVERRIDE, owner's call 2026-11-23):
         # rows written under it carry the measured factor too, so the same board is re-priced at
         # the measured factor — only roster talent and the units scale, the rest is carried whole.
@@ -194,7 +216,8 @@ def ledger_stats() -> dict:
         scaled = comps.map(lambda c: sum(float(c.get(k, 0.0) or 0.0) for k in ("roster",) + _UNIT_KEYS))
         ov = g[cm.notna() & cu.notna() & ((cu - cm).abs() > 0.005) & g["pred"].notna()].copy()
         if len(ov):
-            ov["without"] = ov["pred"] - scaled[ov.index] * (1 - cm[ov.index] / cu[ov.index])
+            keep = 1.0 - _market_share(comps[ov.index], ov["week"])   # weeks 2-9: the market term gives part of it back
+            ov["without"] = ov["pred"] - keep * scaled[ov.index] * (1 - cm[ov.index] / cu[ov.index])
             out["cal"] = dict(_with_without(ov), used=round(float(cu[ov.index].median()), 2),
                               measured=round(float(cm[ov.index].median()), 2))
     if "market_spread" in g.columns:

@@ -2045,13 +2045,8 @@ def _finalize_slate(base_games):
     scored = [g for g in games if g.get("pred_margin") is not None and g.get("vegas_spread") is not None]
     for g in scored:
         a = _ats_pick(g["pred_margin"], g["vegas_spread"])
-        tp = (g.get("trend") or {}).get("pts") or 0.0
-        if tp:                                           # the same game priced WITHOUT the trend term
-            b = _ats_pick(round(g["pred_margin"] - tp, 1), g["vegas_spread"])
-            g["trend"] = {**g["trend"], "edge_without": b["edge"],
-                          "flipped": b["side"] != a["side"],                      # it changed the side
-                          "made_play": abs(a["edge"]) >= 2.5 > abs(b["edge"]),    # it pushed a lean over the floor
-                          "unmade_play": abs(b["edge"]) >= 2.5 > abs(a["edge"])}
+        for key in ("trend", "market"):                  # the same game priced WITHOUT each visible term
+            _price_without(g, key, a)                    # (PFF trend, ml/trend.py; market rating, ml/market.py)
         g["edge"] = a["edge"]
         g["ats_pick"] = g["home"] if a["side"] == "home" else g["away"]
         g["cover_prob"] = a["cover_prob"]
@@ -2076,6 +2071,22 @@ def _finalize_slate(base_games):
 
 
 MIN_EDGE = 2.5          # points vs the line for a pick to count as a real EDGE play
+
+
+def _price_without(g: dict, key: str, a: dict | None = None) -> None:
+    """Price a game WITHOUT one of its visible terms (g[key]["pts"]: "trend", "market") against
+    the line it is graded on, and say on the term's own dict what the term did to the pick."""
+    from ml.spreads import ats_pick as _ats_pick
+    t = g.get(key) or {}
+    tp = t.get("pts") or 0.0
+    if not tp or g.get("pred_margin") is None or g.get("vegas_spread") is None:
+        return
+    a = a or _ats_pick(g["pred_margin"], g["vegas_spread"])
+    b = _ats_pick(round(g["pred_margin"] - tp, 1), g["vegas_spread"])
+    g[key] = {**t, "edge_without": b["edge"],
+              "flipped": b["side"] != a["side"],                      # it changed the side
+              "made_play": abs(a["edge"]) >= 2.5 > abs(b["edge"]),    # it pushed a lean over the floor
+              "unmade_play": abs(b["edge"]) >= 2.5 > abs(a["edge"])}
 
 
 def _rank_top5(games: list, taken: list) -> None:
@@ -2267,6 +2278,19 @@ def _overlay_locked(season: int, games: list) -> None:
                 v = r.get(k)
                 g[k] = None if (v is None or (isinstance(v, float) and np.isnan(v))) else v
             g["blend_margin"] = None                     # not part of the locked record
+            # The market row on the card must describe the FROZEN number, not today's re-prediction:
+            # a row frozen before the term was wired (2026-12-02), or in a week it is silent, has
+            # no market piece — showing one would credit the frozen pick with a term it never had.
+            try:
+                fc = r.get("components")
+                fm = float((json.loads(fc) if isinstance(fc, str) else {}).get("market") or 0.0)
+            except Exception:
+                fm = 0.0
+            if not fm or not g.get("market"):
+                g["market"] = None
+            else:
+                g["market"] = {**g["market"], "pts": fm}
+                _price_without(g, "market")
             g["locked"] = True
             g["locked_at"] = r.get("locked_at")
         # ONE top-5 per week. Locked games keep the rank they were locked with; the live games
@@ -2428,8 +2452,16 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
     # this is the week right after the latest PFF snapshot.
     from ml.trend import game_trend
     tr = game_trend(home, away, g.get("season"), g.get("week"))
-    hs = pred["pred_home_score"] + ctx["home_delta"] + tr["pts"] / 2
-    as_ = pred["pred_away_score"] + ctx["away_delta"] - tr["pts"] / 2
+    # Market rating (ml/market.py): a FIRST-HALF term — 0.25 of the gap between what the closing
+    # lines of the weeks already played say the two teams are worth and our own team-strength
+    # number, weeks 2-9 only (0 by rule from week 10, and in week 1 when no lines exist yet).
+    # It reads only the strength pieces (roster, units, home field), which _adjusted_prediction
+    # has already set; injuries, missing starters, scheme, context and trend stay on top whole.
+    # Split evenly across the two scores like the trend, so the total is untouched.
+    from ml.market import game_market
+    mk = game_market(home, away, g.get("season"), g.get("week"), pred.get("components") or {})
+    hs = pred["pred_home_score"] + ctx["home_delta"] + tr["pts"] / 2 + mk["pts"] / 2
+    as_ = pred["pred_away_score"] + ctx["away_delta"] - tr["pts"] / 2 - mk["pts"] / 2
     margin = round(hs - as_, 1)
     # the context deltas (weather, travel, rest) may move the margin; the TOTAL
     # stays anchored to the market line (see ml.matchup_engine.project_game)
@@ -2445,9 +2477,11 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
         "inj_home": pred["injury_impact"][home], "inj_away": pred["injury_impact"][away],
         "context_delta": {"home": ctx["home_delta"], "away": ctx["away_delta"]},
         "trend": tr if tr["applies"] else None,
+        "market": mk if mk["applies"] else None,
         "lineup_home": pred.get("lineup", {}).get(home), "lineup_away": pred.get("lineup", {}).get(away),
     }
     pred["trend"] = tr if tr["applies"] else None
+    pred["market"] = mk if mk["applies"] else None
     pred.update({"pred_home_score": hs, "pred_away_score": as_, "pred_margin": margin,
                  "pred_total": round(hs + as_, 1), "home_win_prob": round(wp, 3), "away_win_prob": round(1 - wp, 3)})
     pred["context"] = {"neutral": neutral, "listed_neutral": bool(ctx["neutral"]), "stadium": ctx["stadium"],
@@ -2455,6 +2489,7 @@ def _predict_scheduled(home: str, away: str, g, unavail=None, ctx=None, force_ne
     if "components" in pred:                    # same home-positive convention; the pieces still sum
         pred["components"]["context"] = round(ctx["home_delta"] - ctx["away_delta"], 2)
         pred["components"]["trend"] = round(tr["pts"], 2)
+        pred["components"]["market"] = round(mk["pts"], 2)
         # the pieces + the calibration factor ride into the ledger (ml/ledger COLS) so the
         # talent/units weight and the calibration can be re-measured on the frozen record
         fields["components"] = dict(pred["components"])
@@ -3154,7 +3189,8 @@ def clear_caches(scope: str = "full"):
             setattr(importlib.import_module(mod), attr, None)
         except Exception:
             pass
-    for modname in ("ml.matchup_context", "ml.current", "ml.season", "ml.weather"):
+    for modname in ("ml.matchup_context", "ml.current", "ml.season", "ml.weather",
+                    "ml.market"):                         # market ratings: the schedule's closing lines move every pull
         try:
             import importlib
             importlib.import_module(modname).clear()

@@ -21,6 +21,11 @@ NOT as-of (today's file for every week, so read those pieces with care): team_st
 rules and quarterback mobility), coaching scores, the PFF trend (it is zero in every replayed
 week — `pff_trend.py --test` is its own check).
 
+The market term (ml/market.py, component `market` → column `c_market`, weeks 2-9 only) IS as-of
+by construction: it reads the closing lines of the weeks before N and nothing else, so a replayed
+week carries the piece the live board would have carried. `diagnose.py` prices it like any other
+piece; `python -m ml.market --test --replay <this file>` re-prices it from the other pieces.
+
     python replay_season.py --season 2026 --weeks 2 10 --weekly-rosters <file>
     python replay_season.py --season 2026 --week 7 --out wk7.json      # one week, in-process
 
