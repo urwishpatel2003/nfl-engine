@@ -55,7 +55,15 @@ K_GAMES = 4          # games at which season-to-date earns 50% weight vs last se
 # as the mildest step the measurement does not oppose. After nine games this season's weight is
 # 75% instead of 69%. A per-game recency decay (0.95) measured -0.033 +/- 0.028 on the same block,
 # carried by 2025 alone, and was NOT added: the PFF trend term (ml/trend.py) is the recency lever.
-K_GAMES_LATE = 3
+# 3 -> 2 ON 2026-12-07, the owner's call ("Yes, wire it") after the week-13 review. On the unit replica of the results
+# half (today's unit weights, 2021-25, leave-one-season-out, scratchpad defup/replica.py): weeks 10-18, K = 2 vs 3 is
+# -0.029 +/- 0.013 MAE (better in 4 of 5 seasons), K = 1 -0.050 +/- 0.027, this season only -0.059 +/- 0.042; the cover
+# record does not move (674-652 against 675-651). 2026 alone is flat (+0.005 +/- 0.058), and 2.2 standard errors is
+# under the screen's bar, so he was told the calibration card's rule would not adopt it; he chose the direction the
+# five seasons point in. K = 1 was not taken: larger but noisier. After 12 games this season's weight is 86%, not 80%.
+# Width: the measured calibration ratio went 0.7249 -> 0.7212 (raw margins 0.5% wider), so the 0.85 override was NOT
+# re-based (0.846 rounds to it). Week 13 of 2026 moved 0.2 points on average, 0.5 at most.
+K_GAMES_LATE = 2
 LATE_FROM_WEEK = 10  # the first week PREDICTED with K_GAMES_LATE (i.e. once nine weeks are played)
 PLAYS_PER_GAME = 63  # EPA/play → points/game scale for the performance rating (≈ scrimmage plays)
 _CACHE: dict = {}

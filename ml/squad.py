@@ -103,7 +103,7 @@ def _season_weights(base: dict) -> dict:
     outweighing a full season. Empty (no PBP yet) seasons are skipped by the callers."""
     try:
         from ml.current import state, k_games
-        K_GAMES = k_games()                              # 4, or 3 in the second half of the season
+        K_GAMES = k_games()                              # 4, or 2 in the second half of the season
         st = state()
         if st["in_progress"] and st["season"] not in base and st["weeks_played"] > 0:
             wk = float(st["weeks_played"])
@@ -609,7 +609,7 @@ def _pff_table() -> pd.DataFrame | None:
     d = pd.read_parquet(p)
     try:
         from ml.current import state, k_games
-        K_GAMES = k_games()                              # 4, or 3 in the second half of the season
+        K_GAMES = k_games()                              # 4, or 2 in the second half of the season
         st = state()
         prior_path = PROC / f"pff_grades_{st['prior']}.parquet"
         if st["in_progress"] and prior_path.exists() and "pff_id" in d.columns:

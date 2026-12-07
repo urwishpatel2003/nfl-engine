@@ -373,7 +373,13 @@ suggestive only (`TALENT_W` 0.40 in weeks 7-12: −0.063 ± 0.038) and stays the
 ## Calibration (report only)
 
 **The results blend is two-part since 2026-11-10** (`ml/current.k_games()`): `K_GAMES` 4 for the
-games of weeks 1-9, `K_GAMES_LATE` 3 from week 10 (this season's weight after nine games 75%, not
+games of weeks 1-9, `K_GAMES_LATE` from week 10 — **2 since 2026-12-07**, 3 before that (this season's weight after
+twelve games 86%, not 80%; owner, "Yes, wire it", after the week-13 review: on the unit replica of the results half,
+weeks 10-18 of 2021-25, K 2 vs 3 is −0.029 ± 0.013, 4 of 5 seasons, K 1 −0.050 ± 0.027, cover record unchanged; 2026 alone
+flat, +0.005 ± 0.058, and he was told 2.2 standard errors is under the screen's bar and the card's rule would not adopt it.
+The measured calibration ratio moved 0.7249 → 0.7212, so the 0.85 override was not re-based; week 13 moved 0.2 points on
+average, 0.5 at most. Tested the same day and NOT wired: more weight on defence — worse in 4 of 5 seasons, its flipped
+picks 4-9 in the 2026 replay; see `docs/DATA_MAP.md`). The first step, on 2026-11-10, was 4 → 3 (this season's weight after nine games 75%, not
 69%). Owner's call ("we are at halfway in the season... increase the weightage of teams doing well
 this season and recently"), sized by the harness: weeks 10-18 of 2021-25, K 3 vs 4 is −0.019 ±
 0.017, K 2 −0.015 ± 0.037, K 6 +0.070 ± 0.029; in weeks 1-9 K 3 costs +0.114 ± 0.027, hence a

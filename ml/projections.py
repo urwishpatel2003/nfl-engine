@@ -398,7 +398,7 @@ def _combined_box():
     new team or a new depth chart, and two starts already say more about a player's usage
     than last year's mop-up snaps. Returns (box, games_prior, games_cur)."""
     from ml.current import state, k_games
-    K_GAMES = k_games()                                  # 4, or 3 in the second half of the season
+    K_GAMES = k_games()                                  # 4, or 2 in the second half of the season
     st = state()
     cur, prior = st["season"], st["prior"] or (st["season"] - 1)
     b1, _, _ = _player_box(prior)
