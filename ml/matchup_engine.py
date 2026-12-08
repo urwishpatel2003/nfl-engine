@@ -80,7 +80,11 @@ MARGIN_CALIBRATION = 0.60          # fallback while fewer than CAL_MIN_GAMES pri
 # wide as the 0.9 the owner chose; leaving 0.9 would have stretched his board a further 6% as a
 # side effect of an unrelated change. Any later change to the raw margin's spread needs the same
 # re-basing (compare `margin_measured` before and after).
-CAL_MARGIN_OVERRIDE = 0.85
+# RE-BASED 0.85 -> 0.88 on 2026-12-08, same board width: the defence-follows-results piece
+# (DEF_FOLLOW below) NARROWED the raw margin 3.3% (measured ratio 0.7212 -> 0.7456 on the same
+# games; it pulls the roster half toward the units). 0.85 x 0.7456 / 0.7212 = 0.879; checked on
+# the 175 replayed games: sd of the board 6.77 before, 6.57 with the term at 0.85, 6.76 at 0.88.
+CAL_MARGIN_OVERRIDE = 0.88
 CAL_MIN, CAL_MIN_GAMES = 0.50, 12
 _CAL = None
 
@@ -241,6 +245,47 @@ W_PASS_SUCCESS = 0.6
 # widens the raw unit margin a little — the MEASURED calibration absorbs that, the fixed 0.9
 # override does not — hence its re-basing 0.9 -> 0.85 the same day (note at CAL_MARGIN_OVERRIDE).
 W_DVOA = 1.0
+# DEF_FOLLOW (2026-12-08, owner: "Yes, wire it", after week 13 - Cowboys at Seahawks and Panthers at
+# Vikings were toss-ups on the board against lines of 6.5 and 7 and finished 26 and 13; "better
+# defenses don't get the credit"). The DEFENCE part of the roster-talent rating (def_team + rush +
+# cover, 0.34 of the blend) follows what the defence has ALLOWED, by the same results weight as the
+# units (g/(g+K), cap 0.8): shift = w x (results z on the talent part's own spread - talent part),
+# results z = points allowed + opponent-adjusted pass and rush EPA allowed. Its own margin piece
+# ("defres"), inside the calibrated part like the roster piece it corrects; the rankings pages still
+# show the roster rating itself. Why: across teams the roster rating of a defence agrees with its
+# results 0.65 (offence 0.84) - week 13: Cowboys 23rd on the rating, 32nd on results; Panthers 10th /
+# 26th; Vikings 17th / 2nd - and per point of season scoring gap the line prices defence at 0.71 of
+# offence (2021-25; 0.72 in 2026), results at 0.75, this model at 0.49 (0.56 with the term).
+# Measured on the 2026 replay + frozen week 13 (175 games, scratchpad defup/deftal.py): miss -0.059
+# +/- 0.051, cover 85-86 against 81-88, 6 picks flip and 5 win, 0.21 closer to the line; week 13
+# Seahawks -0.3 -> +1.7, Vikings +0.3 -> +2.7 (both still picks on the underdog). NOT established:
+# under 1.2 standard errors on one season and not replayable before 2026 (no PFF history) - the
+# owner was told. The same treatment of the OFFENCE side is the generic "more results" effect
+# (-0.033 +/- 0.062, away from the line) and was not taken. With/without tile on Model record
+# (`ledger_stats()["defres"]`); set to 0.0 if it does not favour the term over a real sample.
+# It narrows the raw margin, so the calibration override was re-based 0.85 -> 0.88 the same day
+# (note there); with that, the 175 games read 86-85, 7 flips, 6 won, miss -0.055 +/- 0.050.
+# Switching this off means re-basing back.
+DEF_FOLLOW = 1.0
+_DEF_TALENT = ("def_team", "rush", "cover")
+
+
+def _def_follow(u: pd.DataFrame, pa_res: pd.Series, cw) -> pd.Series:
+    """Per team, how far the defence part of the roster rating moves toward results, in the
+    rating's own blend units (x RATING_SCALE x SPREAD_SCALE = points of roster margin)."""
+    zero = pd.Series(0.0, index=u.index)
+    if not DEF_FOLLOW or cw is None or not len(cw):
+        return zero
+    try:
+        from ml.squad import squad_ratings, WEIGHTS
+        out, _ = squad_ratings(breakdown=True)
+        z = out.set_index("team").reindex(u.index)
+        dtal = sum(WEIGHTS[k] * z[k] for k in _DEF_TALENT).fillna(0.0)
+        dres = _z(_z(-pa_res.reindex(u.index)) - u["z25_def_pass"] - u["z25_def_rush"])   # good = high
+        w = cw.reindex(u.index).fillna(0.0).clip(0, 0.8)
+        return (DEF_FOLLOW * w * (dres * float(dtal.std(ddof=0)) - dtal)).fillna(0.0)
+    except Exception:
+        return zero
 
 
 def team_units() -> pd.DataFrame:
@@ -360,6 +405,8 @@ def team_units() -> pd.DataFrame:
     u["z_st"] = u["z25_st"]                          # ST has high continuity (kickers)
     u["z_coaching"] = tal["t_coach"]                 # coaching already multi-year in squad
 
+    pa_res = u["pa"].copy()                          # results only (this season blended with last)
+    u["def_follow"] = _def_follow(u, pa_res, cw)
     # blend points-for / points-against toward the 2026-talent expectation
     pf26 = lg_pf + tal["t_off"] * PPG_SCALE
     pa26 = lg_pf - tal["t_def"] * PPG_SCALE
@@ -429,10 +476,15 @@ def _raw_project(home: str, away: str, neutral: bool = False, unit_adj: dict = N
     ph, pa_ = sum(ph_parts.values()), sum(pa_parts.values())
     pace_mult = (u.loc[home, "pace"] + u.loc[away, "pace"]) / (2 * lg_pace)
     total = (ph + pa_) * (0.85 + 0.15 * pace_mult)
-    raw_margin = 0.55 * roster["pred_margin"] + 0.45 * (ph - pa_)
+    # the roster rating's defence part following results (DEF_FOLLOW), in points of roster margin
+    from ml.squad import RATING_SCALE, SPREAD_SCALE
+    dfl = ((float(u.loc[home, "def_follow"]) - float(u.loc[away, "def_follow"])) * RATING_SCALE * SPREAD_SCALE
+           if "def_follow" in u.columns else 0.0)
+    raw_margin = 0.55 * (roster["pred_margin"] + dfl) + 0.45 * (ph - pa_)
     # home-positive pieces of the RAW margin: roster talent (its own HFA held out) and the
     # unit-matchup phases (HFA held out of them too) — HFA is reported once, as itself
     parts = {"roster": 0.55 * (roster["pred_margin"] - hfa),
+             "defres": 0.55 * dfl,
              **{k: 0.45 * (ph_parts[k] - pa_parts[k]) for k in ("base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching")},
              "hfa": hfa}
     return {"raw_margin": raw_margin, "hfa": hfa, "total": total, "u": u, "parts": parts}

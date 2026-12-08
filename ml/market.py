@@ -93,7 +93,7 @@ MIN_GAMES = 16         # played games with a line this season before the term re
 
 # pieces of the margin that are TEAM STRENGTH + venue (what a rating can speak to); the rest —
 # injuries, missing starters, scheme, travel / rest / weather — is this week's news
-STRENGTH_KEYS = ("roster", "base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching", "hfa")
+STRENGTH_KEYS = ("roster", "defres", "base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching", "hfa")
 _RELOCATED = {"OAK": "LV", "SD": "LAC", "STL": "LA"}
 
 _SCHED = None          # cleared by dashboard/server.clear_caches after a refresh

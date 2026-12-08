@@ -73,6 +73,7 @@ CAL_GRID = [0.6, 0.7, 0.8, 0.9, 1.0, 1.1]     # current = the override in ml/mat
 LEDGER_MIN_N = 40           # graded frozen rows with components before the ledger dials report
 STREAK_LEDGER = 3           # one block only → a longer streak before "would adopt"
 _UNIT_KEYS = ("base", "pass", "sack", "success", "dvoa", "rush", "st", "coaching")   # "sack", "success" since 2026-11-11
+_TALENT_KEYS = ("roster", "defres")   # the roster-talent half; "defres" (its defence part following results) since 2026-12-08
 _REST_KEYS = ("injuries", "lineup", "scheme", "context", "trend", "market")   # carried whole; "trend" since 2026-11-10
 #                           (ml/trend.py), "market" since 2026-12-02 (ml/market.py, live in weeks 2-9 only)
 
@@ -114,7 +115,7 @@ def _ledger_games() -> pd.DataFrame:
                         "actual": (l["home_score"] - l["away_score"]).astype(float),
                         "pred": pd.to_numeric(l["pred_margin"], errors="coerce"),
                         "hfa": get("hfa"), "cal": cal,
-                        "R": get("roster") / (cal * TALENT_W_CURRENT),
+                        "R": sum(get(k) for k in _TALENT_KEYS) / (cal * TALENT_W_CURRENT),
                         "U": sum(get(k) for k in _UNIT_KEYS) / (cal * (1 - TALENT_W_CURRENT)),
                         "rest": sum(get(k) for k in _REST_KEYS),
                         "mshare": _market_share(comps, l["week"])})
@@ -208,12 +209,20 @@ def ledger_stats() -> dict:
         if len(wm):
             wm["without"] = wm["pred"] - mkp[wm.index]
             out["market"] = _with_without(wm)
+        # Defence follows results (ml/matchup_engine.DEF_FOLLOW, owner's call 2026-12-08): the stored
+        # component is what it added (after the calibration factor); in weeks 2-9 the market term
+        # hands part of it back
+        dfp = comps.map(lambda c: float(c.get("defres", 0.0) or 0.0))
+        wf = g[(dfp != 0) & g["pred"].notna()].copy()
+        if len(wf):
+            wf["without"] = wf["pred"] - (1.0 - _market_share(comps[wf.index], wf["week"])) * dfp[wf.index]
+            out["defres"] = _with_without(wf)
         # The calibration override (ml/matchup_engine.CAL_MARGIN_OVERRIDE, owner's call 2026-11-23):
         # rows written under it carry the measured factor too, so the same board is re-priced at
         # the measured factor — only roster talent and the units scale, the rest is carried whole.
         cm = pd.to_numeric(g.get("cal_measured"), errors="coerce") if "cal_measured" in g.columns else pd.Series(np.nan, index=g.index)
         cu = pd.to_numeric(g["cal"], errors="coerce")
-        scaled = comps.map(lambda c: sum(float(c.get(k, 0.0) or 0.0) for k in ("roster",) + _UNIT_KEYS))
+        scaled = comps.map(lambda c: sum(float(c.get(k, 0.0) or 0.0) for k in _TALENT_KEYS + _UNIT_KEYS))
         ov = g[cm.notna() & cu.notna() & ((cu - cm).abs() > 0.005) & g["pred"].notna()].copy()
         if len(ov):
             keep = 1.0 - _market_share(comps[ov.index], ov["week"])   # weeks 2-9: the market term gives part of it back

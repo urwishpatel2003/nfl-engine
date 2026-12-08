@@ -312,6 +312,37 @@ pts on average, 0.5 at most. The idea came from PFF's weekly data review (all 23
 turnover / fourth-down / kicking luck out of results did NOT improve next-game prediction —
 scratchpad `luck.py` — so the Scoring baseline stays on raw points).
 
+## Defence follows results (`DEF_FOLLOW`, wired 2026-12-08)
+
+Owner, after week 13 (4-10; Cowboys at Seahawks and Panthers at Vikings were toss-ups on the board against lines of
+6.5 and 7, ranked 1 and 2, and finished 26 and 13): "I don't think the defense and offense units are being matched
+properly ... Better defenses don't get the credit", then "Yes, wire it". What the checks showed (`docs/DATA_MAP.md`,
+three rows of 2026-12-08): the unit phase IS matched, additively, and on five seasons the results half does not
+under-credit elite defences (their opponents average 21 points; more defence weight inside the units is worse). The
+gap is in the ROSTER-TALENT half: its rating of a defence agrees with that defence's results 0.65 across teams (offence
+0.84), and per point of season scoring gap the line prices defence at 0.71 of offence, results at 0.75, the model at 0.49.
+
+`ml/matchup_engine._def_follow`: the defence part of the roster rating (def_team + rush + cover, 0.34 of the blend)
+moves toward results — z of points allowed + opponent-adjusted pass and rush EPA allowed, put on the talent part's own
+spread — by the units' results weight g/(g+K), cap 0.8. Margin piece `defres` = 0.55 x 8.1 x (home shift − away shift),
+inside the calibrated part; its own "Defence results" row in the Matchup breakdown; in `ml/market.STRENGTH_KEYS` and
+`ml/calibrate._TALENT_KEYS` (the talent-weight dial and the override tile scale it with the roster piece). The rankings
+pages still show the roster rating itself. No fitted number.
+- Evidence (2026 replay weeks 2-12 + frozen week 13, 175 games, scratchpad `defup/deftal.py`): miss −0.059 ± 0.051,
+  cover 85-86 against 81-88, 6 flips 5 won, 0.21 closer to the line. Under 1.2 standard errors, one season, NOT
+  replayable before 2026 (no PFF history) — the owner was told; it would not have flipped either week-13 game
+  (Seahawks −0.3 → +1.8, Vikings +0.3 → +2.8, still picks on the underdog).
+- It NARROWS the raw margin 3.3% (measured ratio 0.7212 → 0.7456), so the calibration override was re-based
+  0.85 → 0.88, same board width (sd 6.77 → 6.76 on the 175 games; 86-85, 7 flips 6 won with it). Switching the term
+  off means re-basing back to 0.85.
+- With/without tile on Model record (`ledger_stats()["defres"]`, gold, first graded games in week 14). If it does not
+  favour the term over a real sample, set `DEF_FOLLOW = 0.0`.
+- Tested the same day and NOT wired: a proportional matchup (points = offence x defence / league; the extra is
+  (o_h·d_a − o_a·d_h)/league). On 2021-25 the line under-prices it (result − line +1.19 ± 0.47 per point; 0.5 x it
+  −0.024 ± 0.010, 4 of 5 seasons, 650-596 against 639-607) but it is 2.4 standard errors, one of ~ten forms tried,
+  and silent on the full 2026 model. Re-test with the screen before any use. Also null: leaving the largest edges out
+  of the top five (top five by edge 47.4% on five seasons whichever way it is cut).
+
 ## Finding signals: the data map and the screen (2026-11-11)
 
 The owner should not have to supply the modelling ideas ("all this data and we are just not making
@@ -400,7 +431,8 @@ hand when the card says so. Engine-level dials (QB-out penalty, PFF dial, roster
 be replayed over past seasons and stay on the manual 2026 replay harness.
 
 **The market calibration runs on the owner's override since 2026-11-23 (0.9; re-based to 0.85
-on 2026-11-24 when the DVOA term widened the raw margin — same board width, see FTN DVOA)**
+on 2026-11-24 when the DVOA term widened the raw margin, and to 0.88 on 2026-12-08 when the
+defence-follows-results piece narrowed it — same board width each time, see FTN DVOA and `DEF_FOLLOW`)**
 (`ml/matchup_engine.CAL_MARGIN_OVERRIDE`; "wire it at 0.9 and deploy"). The factor (final = hfa +
 cal x (talent + units), the rest carried whole) is normally MEASURED every refresh as market sd /
 raw model sd over the season's priced games (0.77 that week), so the board's gaps are as wide as
